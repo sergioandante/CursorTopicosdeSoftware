@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AWS KMS: el flujo de la clave maestra y la clave de datos — guía interactiva</title>
+<style>
+:root{--cloud:#4f5bd5;--cloudbg:#e8eaff;--fog:#0e9f8e;--fogbg:#d9f4ef;--thing:#d9780a;--thingbg:#fdebd0;--bad:#d64545;--badbg:#fde4e4;--good:#2a9455;--goodbg:#dcf2e5;--ink:#1c2433;--muted:#5b6678;--bg:#f3f5fa;--card:#fff;--line:#dbe1ec;--r:14px;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+header.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-top:8px;padding-bottom:8px}
+.brand{font-weight:800;font-size:17px}.brand small{font-weight:500;color:var(--muted);margin-left:6px}
+#tabs{display:flex;gap:4px;flex-wrap:wrap}
+#tabs button{border:0;background:transparent;padding:7px 13px;border-radius:999px;font:600 14px system-ui;color:var(--muted);cursor:pointer}
+#tabs button:hover{background:#eef1f8}
+#tabs button.on{background:var(--ink);color:#fff}
+.prog{margin-left:auto;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.pbar{width:110px;height:8px;border-radius:9px;background:#e4e8f1;overflow:hidden}.pbar i{display:block;height:100%;width:0;background:var(--good);transition:width .4s}
+main{padding:22px 0 80px}
+.tab{display:none}.tab.on{display:block}
+h1{font-size:clamp(26px,4.5vw,40px);line-height:1.15;margin:.2em 0 .3em}
+h2.ch{font-size:clamp(22px,3.4vw,30px);margin:.2em 0}
+.chhead{border-radius:var(--r);padding:22px 24px;color:#fff;margin-bottom:18px}
+.chhead p{margin:.3em 0 0;opacity:.95;max-width:760px}
+.c1{background:linear-gradient(120deg,#0e9f8e,#2b7fd1)}.c2{background:linear-gradient(120deg,#4f5bd5,#8b5cf6)}.c3{background:linear-gradient(120deg,#d9780a,#d64545)}
+.goals{background:#fff;border:1px dashed #b9c3d8;border-radius:var(--r);padding:12px 18px;margin-bottom:18px}
+.goals b{display:block;margin-bottom:2px}.goals ul{margin:4px 0 0;padding-left:20px}
+.lesson{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin:0 0 22px;box-shadow:0 1px 2px rgba(20,30,60,.04)}
+.lesson>h3{margin:0 0 6px;font-size:21px;display:flex;align-items:center;gap:10px}
+.lesson>h3 .num{background:var(--ink);color:#fff;font-size:12.5px;border-radius:8px;padding:2px 8px;font-weight:700}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
+.tag{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 10px;background:#eef1f8;color:#43506a}
+.tag.sim{background:var(--fogbg);color:#08695d}.tag.pred{background:var(--thingbg);color:#8a4a05}.tag.chk{background:var(--cloudbg);color:#323da5}.tag.vis{background:#f3e8ff;color:#6b2fb3}
+.key{border-left:5px solid var(--fog);background:var(--fogbg);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.key b.t,.misc b.t,.ana b.t{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.misc{border-left:5px solid var(--bad);background:var(--badbg);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.ana{border-left:5px solid var(--thing);background:var(--thingbg);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.key p,.misc p,.ana p{margin:0}
+.viz{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+.gsvg{width:100%;height:auto;display:block;max-width:100%}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:8px 0}
+.ctrls label{font-size:14px;display:flex;flex-direction:column;gap:2px;min-width:200px}
+.ctrls label.inl{flex-direction:row;align-items:center;gap:6px;min-width:0}
+input[type=range]{width:100%;accent-color:var(--fog)}
+.btn{border:0;background:var(--ink);color:#fff;border-radius:10px;padding:8px 15px;font:600 14px system-ui;cursor:pointer}
+.btn:hover{filter:brightness(1.2)}.btn.ghost{background:#e6eaf3;color:var(--ink)}.btn.fog{background:var(--fog)}.btn[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.predict{background:var(--thingbg);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14.5px}
+.predict label{margin-left:12px;cursor:pointer}
+.out{margin-top:8px;font-size:14.5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.stat b{display:block;font-size:22px;line-height:1.1}.stat span{font-size:12px;color:var(--muted)}
+.note{font-size:14px;background:#eef1f8;border-radius:10px;padding:8px 12px;margin-top:6px}
+.ginfo{font-size:14.5px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--fog);border-radius:8px;padding:8px 12px;margin-top:8px;min-height:44px}
+.gctl{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.gctl .cnt{font-size:13px;color:var(--muted)}
+/* svg graph */
+.n rect{fill:#fff;stroke:#a9b4ca;stroke-width:1.5;transition:all .25s}
+.n.cloud rect{fill:var(--cloudbg);stroke:var(--cloud)}.n.fog rect{fill:var(--fogbg);stroke:var(--fog)}.n.thing rect{fill:var(--thingbg);stroke:var(--thing)}
+.n.user rect{fill:#f3e8ff;stroke:#8b5cf6}.n.bad rect{fill:var(--badbg);stroke:var(--bad)}.n.good rect{fill:var(--goodbg);stroke:var(--good)}.n.ml rect{fill:#fff3c4;stroke:#c49000}
+.n.group rect{fill:rgba(255,255,255,.55);stroke-dasharray:6 4;stroke:#98a3b8}
+.n text{font-size:12.5px;fill:var(--ink);text-anchor:middle;pointer-events:none}.n text.gl{text-anchor:start;font-weight:700;fill:#5b6678;font-size:12px}
+.n.clk{cursor:pointer}.n.clk:hover rect{stroke-width:2.6}
+.n.on rect{stroke-width:3.4;filter:drop-shadow(0 2px 5px rgba(0,0,0,.28))}.n.dim{opacity:.32}
+.e{fill:none;stroke:#98a3b8;stroke-width:1.7}.e.dash{stroke-dasharray:6 4}.e.on{stroke:var(--fog);stroke-width:3.2}.e.dim{opacity:.25}
+.elab{font-size:11.5px;fill:#5b6678;text-anchor:middle;paint-order:stroke;stroke:#fbfcfe;stroke-width:4px}
+/* tiers */
+.band{stroke-width:1.5;stroke-dasharray:7 5;fill:none}.bandc{stroke:var(--cloud);fill:rgba(79,91,213,.05)}.bandf{stroke:var(--fog);fill:rgba(14,159,142,.06)}.bandt{stroke:var(--thing);fill:rgba(217,120,10,.06)}
+.svgt{font-size:13px;fill:var(--ink)}.svgs{font-size:11.5px;fill:#5b6678}
+.lnk{stroke:#98a3b8;stroke-width:2}.lnk.cut{stroke:var(--bad);stroke-dasharray:5 5}
+/* layers */
+.stack{display:flex;flex-direction:column;gap:6px}
+.layer{display:grid;grid-template-columns:34px 190px 1fr;gap:10px;align-items:center;border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;transition:all .3s;font-size:14px}
+.layer .no{font-weight:800;color:var(--muted)}
+.layer.on{border-color:var(--fog);background:var(--fogbg);transform:translateX(6px)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;min-height:36px;align-items:center}
+.chip{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 9px;font:600 13px ui-monospace,Menlo,Consolas,monospace}.chip.w{background:var(--badbg);border-color:var(--bad)}.chip.s{background:#f1f3f8;color:#4a5670}.chip.g{background:var(--goodbg);border-color:var(--good)}
+/* canvases */
+canvas.cv{width:100%;height:380px;display:block;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none}
+canvas.cv.short{height:200px}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.twocol{grid-template-columns:1fr}.layer{grid-template-columns:28px 1fr}.layer .fx{grid-column:1/-1}}
+/* quiz */
+.qz{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:#fff}
+.qz p.q{margin:0 0 8px;font-weight:700}
+.qz .o{display:block;width:100%;text-align:left;background:#f6f8fc;border:1.5px solid var(--line);border-radius:9px;padding:8px 12px;margin:5px 0;font:inherit;cursor:pointer}
+.qz .o:hover{border-color:#8a96b0}.qz .o.ok{background:var(--goodbg);border-color:var(--good)}.qz .o.no{background:var(--badbg);border-color:var(--bad)}
+.qz .why{display:none;font-size:14px;margin-top:6px;color:#344058}.qz.done .why{display:block}
+/* flip cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}
+.flip{perspective:900px;min-height:150px;cursor:pointer}
+.flip .in{position:relative;width:100%;height:100%;min-height:150px;transition:transform .5s;transform-style:preserve-3d}
+.flip.f .in{transform:rotateY(180deg)}
+.flip .fa,.flip .fb{position:absolute;inset:0;border-radius:12px;padding:12px 14px;backface-visibility:hidden;border:1px solid var(--line);overflow:auto;font-size:14px}
+.flip .fa{background:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-weight:700;font-size:16px}
+.flip .fa small{font-weight:500;color:var(--muted);margin-top:6px}
+.flip .fb{background:var(--fogbg);transform:rotateY(180deg)}
+/* game */
+.task{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;background:#fff}
+.task .tx{flex:1 1 280px;font-size:14.5px}.task .ch{display:flex;gap:6px}
+.task button{border:1.5px solid var(--line);background:#f6f8fc;border-radius:8px;padding:5px 11px;font:600 13px system-ui;cursor:pointer}
+.task button.ok{background:var(--goodbg);border-color:var(--good)}.task button.no{background:var(--badbg);border-color:var(--bad)}
+.task .fb{flex-basis:100%;font-size:13.5px;color:#344058;display:none}.task.done .fb{display:block}
+/* meters */
+.meter{display:grid;grid-template-columns:200px 1fr 42px;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.meter .bar{height:14px;background:#e9edf5;border-radius:9px;overflow:hidden}.meter .bar i{display:block;height:100%;border-radius:9px;transition:width .5s}
+@media(max-width:600px){.meter{grid-template-columns:1fr 1fr 38px}}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:transparent;padding:8px 14px;font:600 14px system-ui;cursor:pointer}.seg button.on{background:var(--ink);color:#fff}
+/* timeline */
+.tl{display:flex;overflow-x:auto;gap:0;padding:10px 4px 6px;scroll-snap-type:x proximity}
+.tl .ev{flex:0 0 auto;min-width:92px;text-align:center;cursor:pointer;scroll-snap-align:center;position:relative;padding-top:20px}
+.tl .ev:before{content:"";position:absolute;top:9px;left:0;right:0;height:3px;background:#cfd6e5}
+.tl .ev i{position:absolute;top:2px;left:50%;margin-left:-8px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #8a96b0}
+.tl .ev.on i{background:var(--fog);border-color:var(--fog);transform:scale(1.25)}
+.tl .ev b{display:block;font-size:14px}.tl .ev span{font-size:11.5px;color:var(--muted)}
+.tdetail{background:#fff;border:1px solid var(--line);border-left:5px solid var(--fog);border-radius:10px;padding:10px 14px;min-height:70px}
+/* ml tables */
+table.q{border-collapse:collapse;font:12.5px ui-monospace,Menlo,monospace}table.q td,table.q th{border:1px solid #fff;padding:4px 6px;text-align:center;min-width:42px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:6px 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.tpl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.tree5{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}
+.tcard{border:2px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;background:#fff;transition:all .25s}.tcard b{display:block}.tcard.bad{border-color:var(--bad);background:var(--badbg)}.tcard.good{border-color:var(--good);background:var(--goodbg)}.tcard.off{opacity:.35}
+.tcard button{margin-top:4px;font-size:12px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+.lanes{display:flex;gap:6px;margin:8px 0}.lanes .b{flex:1;text-align:center;border:2px solid var(--line);border-radius:10px;padding:10px 0;font-size:13px;background:#fff;position:relative}
+.lanes .b.jam{background:var(--badbg);border-color:var(--bad)}.lanes .b.pick{outline:3px solid var(--cloud)}.lanes .b.okp{background:var(--goodbg);border-color:var(--good)}
+.sel{display:flex;flex-direction:column;gap:6px;margin:8px 0}.sel button{text-align:left;background:#f6f8fc;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer}.sel button:hover{border-color:var(--fog)}
+.crumbs{font-size:13px;color:var(--muted);margin:4px 0}
+.fcard{min-height:170px}
+.fcard .fa{font-size:18px}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:30px 0}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;align-items:center}
+@media(max-width:800px){.hero{grid-template-columns:1fr}}
+.journey{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:14px 0}
+.jc{border-radius:14px;padding:16px;color:#fff;cursor:pointer;transition:transform .2s}.jc:hover{transform:translateY(-3px)}.jc h4{margin:0 0 4px;font-size:18px}.jc p{margin:0;font-size:14px;opacity:.95}
+
+.snav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 18px}.snav a{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:5px 12px;font:600 13px system-ui;color:var(--ink);text-decoration:none}.snav a:hover{border-color:var(--fog)}
+.nd2 rect{fill:#fff;stroke:#a9b4ca;stroke-width:2.2;transition:all .25s}.nd2.app rect{fill:#fdebd0;stroke:#d9780a}.nd2.aws rect{fill:#e8eaff;stroke:#4f5bd5}.nd2.q rect{fill:#dcf2e5;stroke:#2a9455}.nd2.n rect{fill:#f3e8ff;stroke:#8b5cf6}.nd2.user rect{fill:#f1f3f8}.nd2.dim{opacity:.35}.nd2.dead rect{fill:#fde4e4;stroke:#d64545}
+.nd2 text{text-anchor:middle;pointer-events:none}.nd2.on rect{stroke-width:5;filter:drop-shadow(0 3px 6px rgba(0,0,0,.3))}
+.ed{fill:none;stroke:#9aa5ba;stroke-width:2.2}.ed.on{stroke:#0e9f8e;stroke-width:3.5}.ed.sync{stroke:#d64545;stroke-width:3.5}.ed.bad{stroke:#d64545;stroke-width:3.5;stroke-dasharray:6 5}.ed.dash{stroke-dasharray:6 5}
+.edl{font-size:11.5px;fill:#4a5670;text-anchor:middle;paint-order:stroke;stroke:#fbfcfe;stroke-width:4px}
+.steps{margin:8px 0;padding:0;list-style:none}.steps li{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;margin:5px 0;font-size:14.5px;opacity:.45;transition:all .3s}.steps li.on{opacity:1;border-color:var(--ink);background:#f6f8fc}.steps li.ok{opacity:1;border-left:6px solid var(--good)}.steps li.no{opacity:1;border-left:6px solid var(--bad);background:var(--badbg)}.steps .n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.panelc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px;margin:8px 0;align-items:end}.panelc label{display:flex;flex-direction:column;gap:3px;font-size:13.5px}.panelc label.inl{flex-direction:row;align-items:center;gap:6px}
+input[type=text]{font:inherit;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);width:100%}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}.tk{border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;cursor:pointer;font-size:13.5px;transition:all .2s}.tk:hover{border-color:var(--fog)}.tk.on{border-color:var(--ink);background:#f3f6fb}.tk b{display:block}.tk.p1{border-top:5px solid #d9780a}.tk.p2{border-top:5px solid #4f5bd5}
+.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th{background:#232f3e;color:#fff;padding:6px 10px;text-align:left}.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.sp{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.sp{grid-template-columns:1fr}}
+.pan{border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}.pan h5{margin:0 0 6px;font-size:15px}
+.slots{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}.slot{min-width:70px;border:2px dashed #c9d1e3;border-radius:8px;padding:6px;text-align:center;font-size:12px;background:#fafbfd}.slot.busy{border-style:solid;border-color:#d9780a;background:#fdebd0}.slot.bad{border-color:#d64545;background:#fde4e4}
+.qstrip{display:flex;gap:2px;flex-wrap:wrap;min-height:30px;margin:6px 0}.qstrip i{display:block;width:12px;height:22px;border-radius:3px;background:#2a9455}
+.mcs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;min-height:56px}.mc{border:2px solid #2a9455;background:#dcf2e5;border-radius:10px;padding:6px 10px;font-size:12.5px;min-width:96px;position:relative;overflow:hidden}.mc.fl{border-color:#d9780a;background:#fdebd0}.mc .bar{position:absolute;left:0;bottom:0;height:4px;background:#d9780a}.mc b{display:block}
+.toast{font-size:13.5px;margin-top:6px;min-height:20px}
+
+.mono{font:12.5px ui-monospace,Menlo,monospace;word-break:break-all}
+.art{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px;margin:8px 0}.art div{border:2px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:13.5px}.art div b{display:block}.art .k{border-color:#8b5cf6;background:#f3e8ff}.art .d{border-color:#d9780a;background:#fdebd0}.art .c{border-color:#4f5bd5;background:#e8eaff}.art .p{border-color:#2a9455;background:#dcf2e5}
+.logbox{background:#1c2433;color:#d7e0f0;font:12px/1.55 ui-monospace,Menlo,monospace;border-radius:10px;padding:10px 12px;max-height:200px;overflow:auto;white-space:pre-wrap}.logbox .e{color:#ff8e8e}.logbox .g{color:#8be0a8}.logbox .w{color:#ffd37a}
+.ginfo:empty{display:none}</style></head><body>
+<header class="top"><div class="wrap"><div class="brand">🔐 AWS KMS<small>flujo de las dos claves</small></div><div class="prog"><span id="progtxt">0/0</span><div class="pbar"><i id="progbar"></i></div></div></div></header>
+<main class="wrap">
+<div class="chhead" style="background:linear-gradient(120deg,#6b2fb3,#232f3e)"><h2 class="ch">Cifrado «de sobre»: clave maestra + clave de datos</h2><p>Cómo <b>AWS Key Management Service (KMS)</b> protege archivos sin que la clave maestra salga nunca de KMS. Lo vemos con un ejemplo: una empresa de streaming que guarda películas en S3. Recorre el flujo paso a paso y luego rómpelo: apaga la clave, quita permisos o roba el disco.</p></div>
+<div class="key"><b class="t">La idea en 30 segundos</b><p>Hay <b>dos claves</b>. La <b>clave maestra</b> (CMK) vive <b>dentro de KMS</b> y no sale jamás. La <b>clave de datos</b> es una clave pequeña que KMS genera para cifrar <b>un archivo concreto</b>; se guarda <b>cifrada con la maestra</b> junto al archivo. Para abrir el archivo hay que pedirle a KMS que descifre la clave de datos, y KMS solo lo hace si los <b>permisos</b> lo permiten.</p></div>
+<div class="note">ℹ️ <b>Nota:</b> esto es <b>conocimiento general de AWS</b>; los labs que vimos no usan KMS. La empresa de streaming es un <b>ejemplo ilustrativo</b>: no describe cómo trabaja ninguna empresa real. El cifrado de esta página es de <b>juguete</b> (XOR) para que se vean los pasos: <b>no es seguro</b> y no debe usarse para nada real.</div>
+<div class="snav"><a href="#s1">1 · Las dos claves</a><a href="#s2">2 · Flujo paso a paso</a><a href="#s3">3 · Laboratorio</a><a href="#s4">4 · ¿Por qué dos claves?</a><a href="#s5">5 · Conexión con los labs</a><a href="#s6">6 · Quiz</a></div>
+
+<section class="lesson" id="s1"><h3><span class="num">1</span> Los actores y las dos claves</h3>
+ <div class="ana"><b class="t">Analogía</b><p>KMS es una <b>caja fuerte con cerradura electrónica</b> que contiene la <b>llave maestra</b>. Tú nunca ves la llave: le entregas algo a la caja y ella lo cierra o lo abre. Para cada archivo se hace una <b>llave pequeña de un solo uso</b> (clave de datos); esa llave pequeña se guarda <b>dentro de un sobre cerrado con la llave maestra</b>, pegado al archivo.</p></div>
+ <div class="art"><div class="k"><b>🔑 Clave maestra (CMK)</b>Vive en KMS. <b>Nunca sale.</b> Solo sirve para cifrar y descifrar <i>claves de datos</i>.</div><div class="d"><b>🗝 Clave de datos</b>Pequeña, generada para un archivo. Cifra el contenido. Existe <b>en claro solo unos instantes</b> en la memoria del servicio.</div><div class="c"><b>📦 Clave de datos cifrada</b>La misma clave de datos, cerrada con la maestra. Se guarda <b>junto al archivo</b>.</div><div class="p"><b>🎬 Archivo cifrado</b>El contenido, cifrado con la clave de datos. Sin la clave de datos es ilegible.</div></div>
+ <div class="cards"><div class="key"><b class="t">Actor: S3</b><p>Guarda los archivos. Es quien <b>pide</b> a KMS las claves de datos y cifra/descifra.</p></div><div class="key"><b class="t">Actor: KMS</b><p>Guarda la clave maestra, genera claves de datos y <b>decide</b> (según permisos) si descifra una.</p></div><div class="key"><b class="t">Actor: usuario</b><p>Sube o pide ver una película. Nunca toca las claves.</p></div></div></section>
+
+<section class="lesson" id="s2"><h3><span class="num">2</span> El flujo completo, paso a paso</h3>
+ <div class="tags"><span class="tag vis">Flujo animado</span></div>
+ <div class="viz" id="f1"></div></section>
+
+<section class="lesson" id="s3"><h3><span class="num">3</span> Laboratorio: úsalo, rómpelo, ataca</h3>
+ <div class="tags"><span class="tag pred">Predice</span><span class="tag sim">Simulación</span></div>
+ <p><b>Prueba esto en orden:</b> ① <i>Subir película</i>. ② <i>Ver película</i>. ③ <i>Atacante roba el disco</i>. ④ Apaga la clave maestra y vuelve a <i>Ver película</i>. ⑤ Enciéndela y quita el permiso «Decrypt». Antes de cada paso, <b>predice</b> qué pasará.</p>
+ <div class="viz"><div class="panelc"><label class="inl"><input type="checkbox" id="pK" checked> La clave maestra está <b>habilitada</b> en KMS</label><label class="inl"><input type="checkbox" id="pG" checked> S3 tiene permiso <code>kms:GenerateDataKey</code></label><label class="inl"><input type="checkbox" id="pD" checked> S3 tiene permiso <code>kms:Decrypt</code></label></div>
+ <div class="btns"><button class="btn fog" id="bUp">⬆ Subir película</button><button class="btn" id="bDown">▶ Ver película (descifrar)</button><button class="btn" id="bAtk" style="background:#a02020">😈 Atacante roba el disco</button><button class="btn ghost" id="bRst">↺ Reiniciar</button></div>
+ <div id="f2"></div><ul class="steps" id="st"></ul><div class="verdict" id="vd">Pulsa «Subir película».</div>
+ <div class="art" id="arts"></div><b>📝 Registro de llamadas a KMS (como lo vería un auditor)</b><div class="logbox" id="log">(vacío)</div></div></section>
+
+<section class="lesson" id="s4"><h3><span class="num">4</span> ¿Por qué dos claves y no una?</h3>
+ <div class="cards"><div class="key"><b class="t">① La maestra nunca viaja</b><p>Si la clave maestra se usara para cifrar cada película, habría que enviarle a KMS <b>cada película entera</b>. Con la clave de datos, solo viaja una clave <b>diminuta</b>.</p></div><div class="key"><b class="t">② KMS tiene límites (➕)</b><p>Cifrar directamente con KMS está limitado a unos <b>4 KB</b> por llamada; una película pesa gigas. Por eso se cifra el archivo con la clave de datos.</p></div><div class="key"><b class="t">③ Control central</b><p>Desactivar <b>una</b> clave maestra deja ilegibles <b>todos</b> los archivos cuyas claves de datos protegía.</p></div><div class="key"><b class="t">④ Auditoría</b><p>Cada uso de la maestra queda <b>registrado</b> (quién, cuándo, para qué).</p></div></div>
+ <table class="tbl"><tr><th>Escenario</th><th>¿Se ven las películas?</th><th>Por qué</th></tr><tr><td>Atacante roba el <b>disco</b></td><td>❌ No</td><td>Tiene la película cifrada y la clave de datos <b>cifrada</b>, pero no la clave maestra.</td></tr><tr><td>Atacante roba la clave de datos <b>cifrada</b> y pide a KMS que la abra</td><td>❌ No</td><td>KMS comprueba <b>permisos</b>: el atacante no puede usar la maestra.</td></tr><tr><td>Se <b>desactiva</b> la clave maestra</td><td>❌ Nadie</td><td>Nadie puede descifrar las claves de datos.</td></tr><tr><td>Usuario autorizado</td><td>✅ Sí</td><td>S3 recibe la clave de datos en claro de KMS y descifra.</td></tr></table></section>
+
+<section class="lesson" id="s5"><h3><span class="num">5</span> ¿Cómo se conecta con los labs?</h3>
+ <div class="cards"><div class="key"><b class="t">S3 y DynamoDB</b><p>Ambos pueden cifrar sus datos <b>en reposo</b> con una clave de KMS. Lo normal es activarlo con una casilla; AWS hace el flujo de esta página por ti.</p></div><div class="key"><b class="t">Lambda (lab serverless)</b><p>Si el bucket o la tabla usan una clave de KMS, el <b>rol de la función</b> necesita también permiso para usar esa clave (<code>kms:Decrypt</code>). Si falta, la función falla aunque los permisos de S3 y DynamoDB estén bien.</p></div><div class="key"><b class="t">SQS y SNS</b><p>Las colas y los temas también admiten cifrado con KMS; la política de la clave debe permitir al servicio que publica.</p></div><div class="key"><b class="t">Políticas IAM</b><p>Es el mismo mecanismo: <b>quién</b> puede hacer <b>qué</b> sobre <b>qué clave</b>; todo lo no permitido se deniega.</p></div></div></section>
+
+<section class="lesson" id="s6"><h3><span class="num">6</span> Comprueba lo aprendido</h3><div id="quiz"></div></section>
+<footer>Guía didáctica de AWS KMS. Cifrado de juguete, no seguro. Empresa del ejemplo ilustrativa.</footer>
+</main>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const NS='http://www.w3.org/2000/svg';
+let store={};try{store=JSON.parse(localStorage.getItem('kmsq')||'{}')}catch(e){}const QS=[];
+const prog=()=>{const ok=QS.filter(i=>store[i]===1).length;$('#progtxt').textContent=ok+'/'+QS.length;$('#progbar').style.width=QS.length?ok/QS.length*100+'%':'0'};
+/* ============ FLOW ENGINE ============ */
+let FID=0;
+function Flow(el,cfg){const id=++FID,N={};cfg.nodes.forEach(n=>N[n.id]=n);let s=`<svg viewBox="0 0 ${cfg.w} ${cfg.h}" class="gsvg" id="fs${id}"><defs><marker id="ma${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7f8aa3"/></marker></defs>`;
+  const ep=(a,b,bend=0)=>{const A=N[a],B=N[b];let dx=B.x-A.x,dy=B.y-A.y;const L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;const sh=(n,ux,uy)=>{const hw=n.w/2,hh=n.h/2;const t=Math.min(hw/Math.abs(ux||1e-9),hh/Math.abs(uy||1e-9));return t+4};const sa=sh(A,ux,uy),sb=sh(B,ux,uy);const x1=A.x+ux*sa,y1=A.y+uy*sa,x2=B.x-ux*sb,y2=B.y-uy*sb;const mx=(x1+x2)/2-uy*bend,my=(y1+y2)/2+ux*bend;return{d:`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}`,x1,y1,x2,y2,mx,my}};
+  cfg.edges.forEach(e=>{const p=ep(e[0],e[1],(e[2]||{}).bend||0);e._p=p;s+=`<path class="ed ${(e[2]||{}).cls||''}" id="e${id}_${e[0]}_${e[1]}" d="${p.d}" marker-end="url(#ma${id})"/>`;if((e[2]||{}).label)s+=`<text class="edl" x="${p.mx}" y="${p.my-5}">${e[2].label}</text>`});
+  cfg.nodes.forEach(n=>{const ls=n.label.split('\n');s+=`<g class="nd2 ${n.k||''}" id="n${id}_${n.id}"><rect x="${n.x-n.w/2}" y="${n.y-n.h/2}" width="${n.w}" height="${n.h}" rx="12"/><text x="${n.x}" y="${n.y-n.h/2+26}" font-size="24">${n.icon||''}</text>${ls.map((l,i)=>`<text x="${n.x}" y="${n.y-n.h/2+44+i*14}" font-size="12" font-weight="${i?400:700}" fill="#1c2433">${l}</text>`).join('')}</g>`});
+  s+=`<g id="pk${id}"></g></svg><div class="ginfo" id="gi${id}">${cfg.hint||''}</div>`;
+  if(cfg.steps)s+=`<div class="gctl"><button class="btn ghost" data-a="p">◀</button><button class="btn fog" data-a="n">Siguiente ▶</button><button class="btn ghost" data-a="a">▶ Auto</button><button class="btn ghost" data-a="r">↺</button><span class="cnt"></span></div>`;
+  el.innerHTML=s;const svg=$('#fs'+id,el),pk=$('#pk'+id,el),info=$('#gi'+id,el);const api={id,N};
+  api.hi=(ns,es,dim=true)=>{cfg.nodes.forEach(n=>{const g=$('#n'+id+'_'+n.id,el);g.classList.toggle('on',ns.includes(n.id));g.classList.toggle('dim',dim&&(ns.length||es.length)&&!ns.includes(n.id))});cfg.edges.forEach(e=>{const k=e[0]+'>'+e[1],p=$('#e'+id+'_'+e[0]+'_'+e[1],el);p.classList.toggle('on',es.includes(k));p.classList.toggle('dim',dim&&(ns.length||es.length)&&!es.includes(k));p.style.opacity=(dim&&(ns.length||es.length)&&!es.includes(k))?.25:1})};
+  api.say=t=>info.innerHTML=t;
+  api.fly=(a,b,col='#0e9f8e',ms=700)=>new Promise(res=>{const p=$('#e'+id+'_'+a+'_'+b,el);if(!p){res();return}const L=p.getTotalLength(),c=document.createElementNS(NS,'circle');c.setAttribute('r',8);c.setAttribute('fill',col);c.setAttribute('stroke','#fff');c.setAttribute('stroke-width','2.5');pk.appendChild(c);const t0=performance.now();(function f(t){const k=clamp((t-t0)/ms,0,1),pt=p.getPointAtLength(L*k);c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);if(k<1)requestAnimationFrame(f);else{c.remove();res()}})(t0)});
+  api.flyPart=(a,b,col,ms=600)=>new Promise(res=>{const p=$('#e'+id+'_'+a+'_'+b,el),L=p.getTotalLength(),c=document.createElementNS(NS,'circle');c.setAttribute('r',8);c.setAttribute('fill',col);c.setAttribute('stroke','#fff');c.setAttribute('stroke-width','2.5');pk.appendChild(c);const t0=performance.now();(function f(t){const k=clamp((t-t0)/ms,0,1)*.55,pt=p.getPointAtLength(L*k);c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);if(t-t0<ms)requestAnimationFrame(f);else{c.remove();res()}})(t0)});
+  api.mark=(a,b,bad)=>{const p=$('#e'+id+'_'+a+'_'+b,el);p.classList.toggle('bad',bad);if(bad){const E=cfg.edges.find(e=>e[0]===a&&e[1]===b)._p;pk.insertAdjacentHTML('beforeend',`<text x="${E.mx}" y="${E.my+8}" font-size="26" text-anchor="middle">❌</text>`)}};
+  api.dead=(n,v)=>{$('#n'+id+'_'+n,el).classList.toggle('dead',v)};
+  api.clear=()=>{pk.innerHTML='';$$('.ed',el).forEach(p=>p.classList.remove('bad'));cfg.nodes.forEach(n=>api.dead(n.id,false));api.hi([],[])};
+  if(cfg.steps){let i=-1,timer=null;const cnt=$('.cnt',el);const go=async k=>{i=clamp(k,-1,cfg.steps.length-1);if(i<0){api.clear();api.say(cfg.hint||'');cnt.textContent='';return}const st=cfg.steps[i];api.hi(st.on||[],st.edges||[]);api.say(`<b>Paso ${i+1}/${cfg.steps.length}.</b> ${st.t}`);cnt.textContent=`${i+1} / ${cfg.steps.length}`;for(const e of(st.edges||[])){const [a,b]=e.split('>');api.fly(a,b,st.col||'#0e9f8e',650)}};
+    const stop=()=>{clearInterval(timer);timer=null;$('[data-a=a]',el).textContent='▶ Auto'};$('[data-a=n]',el).onclick=()=>{stop();go(i>=cfg.steps.length-1?0:i+1)};$('[data-a=p]',el).onclick=()=>{stop();go(i-1)};$('[data-a=r]',el).onclick=()=>{stop();go(-1)};$('[data-a=a]',el).onclick=function(){if(timer){stop();return}this.textContent='⏸ Pausa';go(i>=cfg.steps.length-1?0:i+1);timer=setInterval(()=>{if(i>=cfg.steps.length-1){stop();return}go(i+1)},3400)}}
+  return api}
+const nd=(id,x,y,label,icon,k,w=128,h=70)=>({id,x,y,label,icon,k,w,h});
+
+const NODES=[nd('us',90,215,'Usuario\n(mira películas)','🧑‍💻','user',130),nd('s3',380,215,'Amazon S3\n(guarda y cifra)','🪣','aws',140),nd('kms',690,80,'AWS KMS\n🔑 clave maestra (CMK)','🔐','n',170),nd('dk',690,355,'Disco de S3\n(película + sobre)','💽','q',150),nd('at',380,400,'Atacante\n(roba el disco)','😈','app',140)];
+const EDGES=[['us','s3',{label:'sube / pide',bend:-26}],['s3','us',{bend:-26}],['s3','kms',{label:'pide / descifra clave',bend:-24}],['kms','s3',{bend:-24}],['s3','dk',{label:'guarda',bend:-24}],['dk','s3',{bend:-24}],['at','dk',{label:'se lo lleva',cls:'dash'}],['at','kms',{label:'intenta abrir',cls:'dash',bend:34}]];
+// fix bends so pairs separate
+EDGES[1][2]={bend:26};EDGES[3][2]={bend:24};EDGES[5][2]={bend:24};
+Flow($('#f1'),{w:900,h:470,hint:'Pulsa «Siguiente»: los pasos 1–3 son <b>subir</b> una película y los 4–6, <b>verla</b>.',nodes:NODES,edges:EDGES,steps:[
+ {on:['us','s3'],edges:['us>s3'],t:'<b>1. Subir.</b> El usuario sube una película nueva a S3.'},
+ {on:['s3','kms'],edges:['s3>kms'],col:'#8b5cf6',t:'<b>2.</b> S3 le pide a KMS <b>una clave de datos</b> (llamada <code>GenerateDataKey</code> sobre la clave maestra).'},
+ {on:['kms','s3'],edges:['kms>s3'],col:'#8b5cf6',t:'<b>3.</b> KMS devuelve <b>dos copias de la clave de datos</b>: una <b>en claro</b> y otra <b>cifrada con la clave maestra</b>. La maestra no sale de KMS.'},
+ {on:['s3','dk'],edges:['s3>dk'],col:'#d9780a',t:'<b>4.</b> S3 <b>cifra la película</b> con la clave de datos en claro y <b>borra esa clave de su memoria</b>. En el disco guarda: película cifrada + clave de datos cifrada.'},
+ {on:['us','s3','dk'],edges:['us>s3','dk>s3'],t:'<b>5. Ver.</b> Un usuario pide la película. S3 lee del disco la película cifrada y <b>la clave de datos cifrada</b>.'},
+ {on:['s3','kms'],edges:['s3>kms','kms>s3'],col:'#8b5cf6',t:'<b>6.</b> S3 envía la clave de datos cifrada a KMS (<code>Decrypt</code>). Si los <b>permisos</b> lo permiten, KMS la descifra con la maestra y <b>devuelve la clave de datos en claro</b>.'},
+ {on:['s3','us'],edges:['s3>us'],col:'#2a9455',t:'<b>7.</b> S3 descifra la película con esa clave, la entrega al usuario y <b>vuelve a borrar la clave</b> de su memoria.'},
+ {on:['at','dk'],edges:['at>dk','at>kms'],col:'#d64545',t:'<b>Ataque.</b> Si alguien roba el disco, solo se lleva <b>película cifrada + clave de datos cifrada</b>. Para abrirla necesitaría que KMS la descifre, y KMS <b>le deniega</b> el acceso: no tiene permisos sobre la clave maestra.'}]});
+/* ===== TOY CRYPTO ===== */
+const rb=n=>Array.from({length:n},()=>Math.floor(Math.random()*256));const hex=a=>a.map(b=>b.toString(16).padStart(2,'0')).join(' ');
+const enc=s=>[...new TextEncoder().encode(s)];const dec=a=>new TextDecoder().decode(new Uint8Array(a));
+const xor=(d,k)=>d.map((b,i)=>b^k[i%k.length]);
+const MOVIE='Película: Aventuras en la nube (ep. 1)';let CMK=rb(8),disk=null;
+/* ===== LAB ===== */
+(function(){const F=Flow($('#f2'),{w:900,h:470,hint:'',nodes:NODES,edges:EDGES});let busy=false,lines=[];
+  const log=(t,c='')=>{lines.push(c?`<span class="${c}">${t}</span>`:t);$('#log').innerHTML=lines.join('\n');$('#log').scrollTop=1e9};
+  const arts=(s)=>{$('#arts').innerHTML=`<div class="k"><b>🔑 Clave maestra (CMK)</b>${s.cmk}</div><div class="d"><b>🗝 Clave de datos en claro</b><span class="mono">${s.dk}</span></div><div class="c"><b>📦 Clave de datos cifrada</b><span class="mono">${s.edk}</span></div><div class="p"><b>🎬 Película en el disco</b><span class="mono">${s.ct}</span></div>`};
+  const base=()=>({cmk:$('#pK').checked?'🔒 dentro de KMS (habilitada, no se muestra)':'⛔ DESHABILITADA',dk:'<i>(no existe ahora mismo)</i>',edk:disk?hex(disk.edk):'—',ct:disk?hex(disk.ct).slice(0,60)+'…':'—'});
+  arts(base());
+  async function run(S,ul,V){ul.innerHTML=S.map((s,i)=>`<li id="s${i}"><span class="n">${i+1}</span><span>${s.t}</span></li>`).join('');
+    for(let i=0;i<S.length;i++){const li=$('#s'+i),s=S[i];li.classList.add('on');F.hi([...new Set(s.e.flatMap(x=>[x[0],x[1]]))],s.e.map(x=>x[0]+'>'+x[1]));if(s.run)s.run();await Promise.all(s.e.map(x=>x[2]?F.fly(x[0],x[1],s.col||'#0e9f8e',600):F.flyPart(x[0],x[1],'#d64545',600).then(()=>F.mark(x[0],x[1],true))));li.classList.remove('on');const ok=s.e.every(x=>x[2]);li.classList.add(ok?'ok':'no');await sleep(200);if(!ok)return false}
+    F.hi([],[]);return true}
+  const reset=()=>{F.clear();$('#st').innerHTML='';const V=$('#vd');V.className='verdict'};
+  async function up(){if(busy)return;busy=true;reset();const V=$('#vd'),cmk=$('#pK').checked,g=$('#pG').checked,S=[];let dkp=null,edk=null;
+    S.push({t:'El usuario sube la película a S3.',e:[['us','s3',1]]});
+    const okG=cmk&&g;S.push({t:okG?'S3 pide a KMS una clave de datos (<code>GenerateDataKey</code>).':!cmk?'S3 pide una clave de datos, pero la <b>clave maestra está deshabilitada</b>: KMS responde <b>DisabledException</b>.':'S3 pide una clave de datos, pero <b>no tiene permiso <code>kms:GenerateDataKey</code></b>: <b>AccessDeniedException</b>.',e:[['s3','kms',okG]],col:'#8b5cf6',run:()=>log(`KMS GenerateDataKey → ${okG?'OK':(!cmk?'ERROR DisabledException':'ERROR AccessDenied')}`,okG?'g':'e')});
+    if(okG){S.push({t:'KMS devuelve la clave de datos <b>en claro</b> y <b>cifrada</b> con la maestra.',e:[['kms','s3',1]],col:'#8b5cf6',run:()=>{dkp=rb(8);edk=xor(dkp,CMK);arts({...base(),dk:hex(dkp)+' <small>(solo en la memoria de S3)</small>',edk:hex(edk)})}});
+      S.push({t:'S3 cifra la película, <b>borra la clave en claro</b> y guarda en el disco película cifrada + clave cifrada.',e:[['s3','dk',1]],col:'#d9780a',run:()=>{disk={ct:xor(enc(MOVIE),dkp),edk};arts({...base(),dk:'<i>borrada de la memoria</i>',edk:hex(disk.edk),ct:hex(disk.ct).slice(0,60)+'…'});log('S3: película cifrada; clave en claro borrada de la memoria','g')}})}
+    const ok=await run(S,$('#st'),V);V.className='verdict '+(ok?'neg':'pos');V.innerHTML=ok?'✅ Película guardada <b>cifrada</b>. En el disco no hay ninguna clave utilizable por sí sola.':'❌ No se pudo guardar: sin clave de datos, S3 no puede cifrar. Revisa la clave maestra y los permisos.';busy=false}
+  async function down(){if(busy)return;busy=true;reset();const V=$('#vd');if(!disk){V.className='verdict pos';V.textContent='Primero sube una película.';busy=false;return}const cmk=$('#pK').checked,d=$('#pD').checked,S=[];let dkp=null;
+    S.push({t:'El usuario pide ver la película.',e:[['us','s3',1]]});S.push({t:'S3 lee del disco la película cifrada y la <b>clave de datos cifrada</b>.',e:[['dk','s3',1]],col:'#d9780a'});
+    const okD=cmk&&d;S.push({t:okD?'S3 envía la clave de datos cifrada a KMS (<code>Decrypt</code>).':!cmk?'S3 pide descifrar, pero la <b>clave maestra está deshabilitada</b>: <b>DisabledException</b>. Sin la maestra no se puede abrir <b>ninguna</b> película.':'S3 pide descifrar, pero <b>no tiene permiso <code>kms:Decrypt</code></b>: <b>AccessDeniedException</b>.',e:[['s3','kms',okD]],col:'#8b5cf6',run:()=>log(`KMS Decrypt → ${okD?'OK':(!cmk?'ERROR DisabledException':'ERROR AccessDenied')}`,okD?'g':'e')});
+    if(okD){S.push({t:'KMS descifra la clave de datos con la maestra y la devuelve <b>en claro</b>.',e:[['kms','s3',1]],col:'#8b5cf6',run:()=>{dkp=xor(disk.edk,CMK);arts({...base(),dk:hex(dkp)+' <small>(en memoria de S3)</small>'})}});
+      S.push({t:'S3 descifra la película con esa clave, la entrega y borra la clave.',e:[['s3','us',1]],col:'#2a9455',run:()=>{const txt=dec(xor(disk.ct,dkp));log('S3: película descifrada → «'+txt+'»','g');arts({...base(),dk:'<i>borrada de la memoria</i>'})}})}
+    const ok=await run(S,$('#st'),V);V.className='verdict '+(ok?'neg':'pos');V.innerHTML=ok?`✅ El usuario ve: «<b>${MOVIE}</b>».`:'❌ El usuario no puede ver la película: S3 no consiguió la clave de datos en claro.';busy=false}
+  async function atk(){if(busy)return;busy=true;reset();const V=$('#vd');if(!disk){V.className='verdict pos';V.textContent='Primero sube una película (no hay nada que robar).';busy=false;return}
+    const S=[{t:'El atacante se lleva el <b>disco</b>: película cifrada + clave de datos cifrada.',e:[['at','dk',1]],col:'#d64545',run:()=>{log('ATAQUE: disco copiado','w');arts({cmk:'🔒 el atacante NO la tiene',dk:'<i>no la tiene</i>',edk:hex(disk.edk),ct:hex(disk.ct).slice(0,60)+'…'})}},
+     {t:'Intenta que KMS abra la clave de datos cifrada. KMS comprueba permisos: <b>el atacante no puede usar la clave maestra</b> (<b>AccessDenied</b>).',e:[['at','kms',0]],col:'#d64545',run:()=>log('KMS Decrypt (principal: atacante) → ERROR AccessDenied','e')}];
+    await run(S,$('#st'),V);V.className='verdict neg';V.innerHTML=`🛡 El atacante tiene un disco lleno de bytes ilegibles: <span class="mono">${hex(disk.ct).slice(0,36)}…</span>. Sin la clave maestra, la clave de datos cifrada no le sirve de nada. <i>(El cifrado de juguete de esta página es débil; el real no se rompe así.)</i>`;busy=false}
+  $('#bUp').onclick=up;$('#bDown').onclick=down;$('#bAtk').onclick=atk;$('#bRst').onclick=()=>{if(busy)return;disk=null;CMK=rb(8);lines=[];$('#log').textContent='(vacío)';$('#pK').checked=$('#pG').checked=$('#pD').checked=true;reset();$('#vd').textContent='Pulsa «Subir película».';arts(base())};$('#pK').onchange=()=>arts(base());
+})();
+/* ===== QUIZ ===== */
+(function(){const Q=[{id:'k1',q:'¿Dónde vive la clave maestra (CMK)?',o:['En el disco de S3','Dentro de KMS, sin salir nunca','En el navegador del usuario','En la función Lambda'],a:1,w:'La CMK nunca sale de KMS: solo se usa dentro del servicio.'},{id:'k2',q:'¿Para qué sirve la clave de datos?',o:['Para cifrar el archivo concreto','Para firmar correos','Para crear usuarios','Para abrir la clave maestra'],a:0,w:'La clave de datos cifra el contenido; la maestra solo cifra/descifra claves de datos.'},{id:'k3',q:'¿Qué se guarda junto a la película en el disco?',o:['La clave maestra','La clave de datos en claro','La clave de datos cifrada con la maestra','Ninguna clave'],a:2,w:'La clave de datos en claro se borra de la memoria; en el disco queda cifrada.'},{id:'k4',q:'Un atacante roba el disco. ¿Qué pasa?',o:['Puede ver la película','No puede abrirla: le falta la clave maestra y KMS le denegará el acceso','Puede pedir a KMS que la abra sin problema','Puede cambiar la clave maestra'],a:1,w:'Tiene bytes cifrados y una clave de datos cifrada, pero no puede usar la maestra.'},{id:'k5',q:'Desactivas la clave maestra en KMS. ¿Qué ocurre?',o:['Nada','Nadie puede descifrar las claves de datos: las películas quedan inaccesibles','Solo falla la subida','Se borran las películas'],a:1,w:'Sin la maestra, las claves de datos cifradas no se pueden abrir. Los archivos siguen ahí, pero ilegibles.'},{id:'k6',q:'Tu función Lambda lee un bucket cifrado con KMS y falla con AccessDenied aunque tiene permiso de S3. ¿Qué falta?',o:['Un puerto','Permiso para usar la clave de KMS (kms:Decrypt)','Una IP pública','Otra región'],a:1,w:'Además del permiso de S3, el rol necesita poder usar la clave que protege los datos.'}];
+  Q.forEach(it=>{QS.push(it.id);const d=document.createElement('div');d.className='qz';d.innerHTML=`<p class="q">${it.q}</p>`+it.o.map((o,i)=>`<button class="o" data-i="${i}">${o}</button>`).join('')+'<div class="why"></div>';$$('.o',d).forEach(b=>b.onclick=()=>{if(d.classList.contains('done'))return;const ok=+b.dataset.i===it.a;b.classList.add(ok?'ok':'no');if(!ok)$$('.o',d)[it.a].classList.add('ok');d.classList.add('done');$('.why',d).innerHTML=(ok?'✅ <b>Correcto.</b> ':'❌ <b>No exactamente.</b> ')+it.w;if(store[it.id]!==1){store[it.id]=ok?1:0;try{localStorage.setItem('kmsq',JSON.stringify(store))}catch(e){}}prog()});$('#quiz').appendChild(d)});prog()})();
+</script></body></html>
