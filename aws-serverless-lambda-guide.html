@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arquitectura serverless en AWS: S3 → Lambda → DynamoDB — guía interactiva</title>
+<style>
+:root{--cloud:#4f5bd5;--cloudbg:#e8eaff;--fog:#0e9f8e;--fogbg:#d9f4ef;--thing:#d9780a;--thingbg:#fdebd0;--bad:#d64545;--badbg:#fde4e4;--good:#2a9455;--goodbg:#dcf2e5;--ink:#1c2433;--muted:#5b6678;--bg:#f3f5fa;--card:#fff;--line:#dbe1ec;--r:14px;color-scheme:light}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 18px}
+header.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding-top:8px;padding-bottom:8px}
+.brand{font-weight:800;font-size:17px}.brand small{font-weight:500;color:var(--muted);margin-left:6px}
+#tabs{display:flex;gap:4px;flex-wrap:wrap}
+#tabs button{border:0;background:transparent;padding:7px 13px;border-radius:999px;font:600 14px system-ui;color:var(--muted);cursor:pointer}
+#tabs button:hover{background:#eef1f8}
+#tabs button.on{background:var(--ink);color:#fff}
+.prog{margin-left:auto;font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:8px}
+.pbar{width:110px;height:8px;border-radius:9px;background:#e4e8f1;overflow:hidden}.pbar i{display:block;height:100%;width:0;background:var(--good);transition:width .4s}
+main{padding:22px 0 80px}
+.tab{display:none}.tab.on{display:block}
+h1{font-size:clamp(26px,4.5vw,40px);line-height:1.15;margin:.2em 0 .3em}
+h2.ch{font-size:clamp(22px,3.4vw,30px);margin:.2em 0}
+.chhead{border-radius:var(--r);padding:22px 24px;color:#fff;margin-bottom:18px}
+.chhead p{margin:.3em 0 0;opacity:.95;max-width:760px}
+.c1{background:linear-gradient(120deg,#0e9f8e,#2b7fd1)}.c2{background:linear-gradient(120deg,#4f5bd5,#8b5cf6)}.c3{background:linear-gradient(120deg,#d9780a,#d64545)}
+.goals{background:#fff;border:1px dashed #b9c3d8;border-radius:var(--r);padding:12px 18px;margin-bottom:18px}
+.goals b{display:block;margin-bottom:2px}.goals ul{margin:4px 0 0;padding-left:20px}
+.lesson{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin:0 0 22px;box-shadow:0 1px 2px rgba(20,30,60,.04)}
+.lesson>h3{margin:0 0 6px;font-size:21px;display:flex;align-items:center;gap:10px}
+.lesson>h3 .num{background:var(--ink);color:#fff;font-size:12.5px;border-radius:8px;padding:2px 8px;font-weight:700}
+.tags{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 10px}
+.tag{font-size:11.5px;font-weight:700;border-radius:999px;padding:2px 10px;background:#eef1f8;color:#43506a}
+.tag.sim{background:var(--fogbg);color:#08695d}.tag.pred{background:var(--thingbg);color:#8a4a05}.tag.chk{background:var(--cloudbg);color:#323da5}.tag.vis{background:#f3e8ff;color:#6b2fb3}
+.key{border-left:5px solid var(--fog);background:var(--fogbg);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.key b.t,.misc b.t,.ana b.t{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.misc{border-left:5px solid var(--bad);background:var(--badbg);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.ana{border-left:5px solid var(--thing);background:var(--thingbg);padding:10px 14px;border-radius:0 10px 10px 0;margin:10px 0}
+.key p,.misc p,.ana p{margin:0}
+.viz{margin:12px 0;border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcfe}
+.gsvg{width:100%;height:auto;display:block;max-width:100%}
+.ctrls{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;margin:8px 0}
+.ctrls label{font-size:14px;display:flex;flex-direction:column;gap:2px;min-width:200px}
+.ctrls label.inl{flex-direction:row;align-items:center;gap:6px;min-width:0}
+input[type=range]{width:100%;accent-color:var(--fog)}
+.btn{border:0;background:var(--ink);color:#fff;border-radius:10px;padding:8px 15px;font:600 14px system-ui;cursor:pointer}
+.btn:hover{filter:brightness(1.2)}.btn.ghost{background:#e6eaf3;color:var(--ink)}.btn.fog{background:var(--fog)}.btn[disabled]{opacity:.45;cursor:default}
+.btns{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.predict{background:var(--thingbg);border-radius:10px;padding:8px 12px;margin:8px 0;font-size:14.5px}
+.predict label{margin-left:12px;cursor:pointer}
+.out{margin-top:8px;font-size:14.5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.stat{background:#fff;border:1px solid var(--line);border-radius:10px;padding:8px 10px}.stat b{display:block;font-size:22px;line-height:1.1}.stat span{font-size:12px;color:var(--muted)}
+.note{font-size:14px;background:#eef1f8;border-radius:10px;padding:8px 12px;margin-top:6px}
+.ginfo{font-size:14.5px;background:#fff;border:1px solid var(--line);border-left:4px solid var(--fog);border-radius:8px;padding:8px 12px;margin-top:8px;min-height:44px}
+.gctl{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.gctl .cnt{font-size:13px;color:var(--muted)}
+/* svg graph */
+.n rect{fill:#fff;stroke:#a9b4ca;stroke-width:1.5;transition:all .25s}
+.n.cloud rect{fill:var(--cloudbg);stroke:var(--cloud)}.n.fog rect{fill:var(--fogbg);stroke:var(--fog)}.n.thing rect{fill:var(--thingbg);stroke:var(--thing)}
+.n.user rect{fill:#f3e8ff;stroke:#8b5cf6}.n.bad rect{fill:var(--badbg);stroke:var(--bad)}.n.good rect{fill:var(--goodbg);stroke:var(--good)}.n.ml rect{fill:#fff3c4;stroke:#c49000}
+.n.group rect{fill:rgba(255,255,255,.55);stroke-dasharray:6 4;stroke:#98a3b8}
+.n text{font-size:12.5px;fill:var(--ink);text-anchor:middle;pointer-events:none}.n text.gl{text-anchor:start;font-weight:700;fill:#5b6678;font-size:12px}
+.n.clk{cursor:pointer}.n.clk:hover rect{stroke-width:2.6}
+.n.on rect{stroke-width:3.4;filter:drop-shadow(0 2px 5px rgba(0,0,0,.28))}.n.dim{opacity:.32}
+.e{fill:none;stroke:#98a3b8;stroke-width:1.7}.e.dash{stroke-dasharray:6 4}.e.on{stroke:var(--fog);stroke-width:3.2}.e.dim{opacity:.25}
+.elab{font-size:11.5px;fill:#5b6678;text-anchor:middle;paint-order:stroke;stroke:#fbfcfe;stroke-width:4px}
+/* tiers */
+.band{stroke-width:1.5;stroke-dasharray:7 5;fill:none}.bandc{stroke:var(--cloud);fill:rgba(79,91,213,.05)}.bandf{stroke:var(--fog);fill:rgba(14,159,142,.06)}.bandt{stroke:var(--thing);fill:rgba(217,120,10,.06)}
+.svgt{font-size:13px;fill:var(--ink)}.svgs{font-size:11.5px;fill:#5b6678}
+.lnk{stroke:#98a3b8;stroke-width:2}.lnk.cut{stroke:var(--bad);stroke-dasharray:5 5}
+/* layers */
+.stack{display:flex;flex-direction:column;gap:6px}
+.layer{display:grid;grid-template-columns:34px 190px 1fr;gap:10px;align-items:center;border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;transition:all .3s;font-size:14px}
+.layer .no{font-weight:800;color:var(--muted)}
+.layer.on{border-color:var(--fog);background:var(--fogbg);transform:translateX(6px)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;min-height:36px;align-items:center}
+.chip{background:#fff;border:1px solid var(--line);border-radius:8px;padding:3px 9px;font:600 13px ui-monospace,Menlo,Consolas,monospace}.chip.w{background:var(--badbg);border-color:var(--bad)}.chip.s{background:#f1f3f8;color:#4a5670}.chip.g{background:var(--goodbg);border-color:var(--good)}
+/* canvases */
+canvas.cv{width:100%;height:380px;display:block;border:1px solid var(--line);border-radius:10px;background:#fff;touch-action:none}
+canvas.cv.short{height:200px}
+.twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.twocol{grid-template-columns:1fr}.layer{grid-template-columns:28px 1fr}.layer .fx{grid-column:1/-1}}
+/* quiz */
+.qz{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0;background:#fff}
+.qz p.q{margin:0 0 8px;font-weight:700}
+.qz .o{display:block;width:100%;text-align:left;background:#f6f8fc;border:1.5px solid var(--line);border-radius:9px;padding:8px 12px;margin:5px 0;font:inherit;cursor:pointer}
+.qz .o:hover{border-color:#8a96b0}.qz .o.ok{background:var(--goodbg);border-color:var(--good)}.qz .o.no{background:var(--badbg);border-color:var(--bad)}
+.qz .why{display:none;font-size:14px;margin-top:6px;color:#344058}.qz.done .why{display:block}
+/* flip cards */
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:10px 0}
+.flip{perspective:900px;min-height:150px;cursor:pointer}
+.flip .in{position:relative;width:100%;height:100%;min-height:150px;transition:transform .5s;transform-style:preserve-3d}
+.flip.f .in{transform:rotateY(180deg)}
+.flip .fa,.flip .fb{position:absolute;inset:0;border-radius:12px;padding:12px 14px;backface-visibility:hidden;border:1px solid var(--line);overflow:auto;font-size:14px}
+.flip .fa{background:#fff;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-weight:700;font-size:16px}
+.flip .fa small{font-weight:500;color:var(--muted);margin-top:6px}
+.flip .fb{background:var(--fogbg);transform:rotateY(180deg)}
+/* game */
+.task{display:flex;flex-wrap:wrap;gap:8px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0;background:#fff}
+.task .tx{flex:1 1 280px;font-size:14.5px}.task .ch{display:flex;gap:6px}
+.task button{border:1.5px solid var(--line);background:#f6f8fc;border-radius:8px;padding:5px 11px;font:600 13px system-ui;cursor:pointer}
+.task button.ok{background:var(--goodbg);border-color:var(--good)}.task button.no{background:var(--badbg);border-color:var(--bad)}
+.task .fb{flex-basis:100%;font-size:13.5px;color:#344058;display:none}.task.done .fb{display:block}
+/* meters */
+.meter{display:grid;grid-template-columns:200px 1fr 42px;gap:8px;align-items:center;margin:5px 0;font-size:14px}
+.meter .bar{height:14px;background:#e9edf5;border-radius:9px;overflow:hidden}.meter .bar i{display:block;height:100%;border-radius:9px;transition:width .5s}
+@media(max-width:600px){.meter{grid-template-columns:1fr 1fr 38px}}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:#fff}
+.seg button{border:0;background:transparent;padding:8px 14px;font:600 14px system-ui;cursor:pointer}.seg button.on{background:var(--ink);color:#fff}
+/* timeline */
+.tl{display:flex;overflow-x:auto;gap:0;padding:10px 4px 6px;scroll-snap-type:x proximity}
+.tl .ev{flex:0 0 auto;min-width:92px;text-align:center;cursor:pointer;scroll-snap-align:center;position:relative;padding-top:20px}
+.tl .ev:before{content:"";position:absolute;top:9px;left:0;right:0;height:3px;background:#cfd6e5}
+.tl .ev i{position:absolute;top:2px;left:50%;margin-left:-8px;width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #8a96b0}
+.tl .ev.on i{background:var(--fog);border-color:var(--fog);transform:scale(1.25)}
+.tl .ev b{display:block;font-size:14px}.tl .ev span{font-size:11.5px;color:var(--muted)}
+.tdetail{background:#fff;border:1px solid var(--line);border-left:5px solid var(--fog);border-radius:10px;padding:10px 14px;min-height:70px}
+/* ml tables */
+table.q{border-collapse:collapse;font:12.5px ui-monospace,Menlo,monospace}table.q td,table.q th{border:1px solid #fff;padding:4px 6px;text-align:center;min-width:42px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:6px 0}.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.tpl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
+.tree5{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}
+.tcard{border:2px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;background:#fff;transition:all .25s}.tcard b{display:block}.tcard.bad{border-color:var(--bad);background:var(--badbg)}.tcard.good{border-color:var(--good);background:var(--goodbg)}.tcard.off{opacity:.35}
+.tcard button{margin-top:4px;font-size:12px;border:1px solid var(--line);border-radius:6px;background:#fff;cursor:pointer}
+.lanes{display:flex;gap:6px;margin:8px 0}.lanes .b{flex:1;text-align:center;border:2px solid var(--line);border-radius:10px;padding:10px 0;font-size:13px;background:#fff;position:relative}
+.lanes .b.jam{background:var(--badbg);border-color:var(--bad)}.lanes .b.pick{outline:3px solid var(--cloud)}.lanes .b.okp{background:var(--goodbg);border-color:var(--good)}
+.sel{display:flex;flex-direction:column;gap:6px;margin:8px 0}.sel button{text-align:left;background:#f6f8fc;border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;cursor:pointer}.sel button:hover{border-color:var(--fog)}
+.crumbs{font-size:13px;color:var(--muted);margin:4px 0}
+.fcard{min-height:170px}
+.fcard .fa{font-size:18px}
+footer{color:var(--muted);font-size:13px;text-align:center;padding:30px 0}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:20px;align-items:center}
+@media(max-width:800px){.hero{grid-template-columns:1fr}}
+.journey{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:14px 0}
+.jc{border-radius:14px;padding:16px;color:#fff;cursor:pointer;transition:transform .2s}.jc:hover{transform:translateY(-3px)}.jc h4{margin:0 0 4px;font-size:18px}.jc p{margin:0;font-size:14px;opacity:.95}
+
+.snav{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 18px}.snav a{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:5px 12px;font:600 13px system-ui;color:var(--ink);text-decoration:none}.snav a:hover{border-color:var(--fog)}
+.nd2 rect{fill:#fff;stroke:#a9b4ca;stroke-width:2.2;transition:all .25s}.nd2.app rect{fill:#fdebd0;stroke:#d9780a}.nd2.aws rect{fill:#e8eaff;stroke:#4f5bd5}.nd2.q rect{fill:#dcf2e5;stroke:#2a9455}.nd2.n rect{fill:#f3e8ff;stroke:#8b5cf6}.nd2.user rect{fill:#f1f3f8}.nd2.dim{opacity:.35}.nd2.dead rect{fill:#fde4e4;stroke:#d64545}
+.nd2 text{text-anchor:middle;pointer-events:none}.nd2.on rect{stroke-width:5;filter:drop-shadow(0 3px 6px rgba(0,0,0,.3))}
+.ed{fill:none;stroke:#9aa5ba;stroke-width:2.2}.ed.on{stroke:#0e9f8e;stroke-width:3.5}.ed.sync{stroke:#d64545;stroke-width:3.5}.ed.bad{stroke:#d64545;stroke-width:3.5;stroke-dasharray:6 5}.ed.dash{stroke-dasharray:6 5}
+.edl{font-size:11.5px;fill:#4a5670;text-anchor:middle;paint-order:stroke;stroke:#fbfcfe;stroke-width:4px}
+.steps{margin:8px 0;padding:0;list-style:none}.steps li{display:flex;gap:10px;align-items:flex-start;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 12px;margin:5px 0;font-size:14.5px;opacity:.45;transition:all .3s}.steps li.on{opacity:1;border-color:var(--ink);background:#f6f8fc}.steps li.ok{opacity:1;border-left:6px solid var(--good)}.steps li.no{opacity:1;border-left:6px solid var(--bad);background:var(--badbg)}.steps .n{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.panelc{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px 18px;margin:8px 0;align-items:end}.panelc label{display:flex;flex-direction:column;gap:3px;font-size:13.5px}.panelc label.inl{flex-direction:row;align-items:center;gap:6px}
+input[type=text]{font:inherit;padding:6px 8px;border-radius:8px;border:1.5px solid var(--line);width:100%}
+.tasks{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin:8px 0}.tk{border:2px solid var(--line);border-radius:12px;padding:8px 10px;background:#fff;cursor:pointer;font-size:13.5px;transition:all .2s}.tk:hover{border-color:var(--fog)}.tk.on{border-color:var(--ink);background:#f3f6fb}.tk b{display:block}.tk.p1{border-top:5px solid #d9780a}.tk.p2{border-top:5px solid #4f5bd5}
+.tbl{border-collapse:collapse;width:100%;font-size:14px}.tbl th{background:#232f3e;color:#fff;padding:6px 10px;text-align:left}.tbl td{border-bottom:1px solid var(--line);padding:6px 10px;vertical-align:top}
+.sp{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.sp{grid-template-columns:1fr}}
+.pan{border:2px solid var(--line);border-radius:12px;padding:10px 12px;background:#fff}.pan h5{margin:0 0 6px;font-size:15px}
+.slots{display:flex;gap:6px;margin:6px 0;flex-wrap:wrap}.slot{min-width:70px;border:2px dashed #c9d1e3;border-radius:8px;padding:6px;text-align:center;font-size:12px;background:#fafbfd}.slot.busy{border-style:solid;border-color:#d9780a;background:#fdebd0}.slot.bad{border-color:#d64545;background:#fde4e4}
+.qstrip{display:flex;gap:2px;flex-wrap:wrap;min-height:30px;margin:6px 0}.qstrip i{display:block;width:12px;height:22px;border-radius:3px;background:#2a9455}
+.mcs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;min-height:56px}.mc{border:2px solid #2a9455;background:#dcf2e5;border-radius:10px;padding:6px 10px;font-size:12.5px;min-width:96px;position:relative;overflow:hidden}.mc.fl{border-color:#d9780a;background:#fdebd0}.mc .bar{position:absolute;left:0;bottom:0;height:4px;background:#d9780a}.mc b{display:block}
+.toast{font-size:13.5px;margin-top:6px;min-height:20px}
+
+.lanes svg{background:#fbfcfe;border:1px solid var(--line);border-radius:10px}
+.logbox{background:#1c2433;color:#d7e0f0;font:12px/1.5 ui-monospace,Menlo,monospace;border-radius:10px;padding:10px 12px;max-height:210px;overflow:auto;white-space:pre-wrap}
+.logbox .e{color:#ff8e8e}.logbox .w{color:#ffd37a}.logbox .g{color:#8be0a8}
+.dyn{border-collapse:collapse;width:100%;font-size:13px}.dyn th{background:#4f5bd5;color:#fff;padding:4px 8px;text-align:left}.dyn td{border-bottom:1px solid var(--line);padding:3px 8px}.dyn tr.new td{background:#fff3c4}
+.ginfo:empty{display:none}.codebox{background:#f3f6fb;border:1px solid var(--line);border-radius:10px;padding:10px 14px;font:12.5px/1.55 ui-monospace,Menlo,monospace;overflow:auto;white-space:pre}
+</style></head><body>
+<header class="top"><div class="wrap"><div class="brand">⚡ Serverless en AWS<small>guía interactiva del laboratorio</small></div><div class="prog"><span id="progtxt">0/0</span><div class="pbar"><i id="progbar"></i></div></div></div></header>
+<main class="wrap">
+<div class="chhead" style="background:linear-gradient(120deg,#232f3e,#4f5bd5)"><h2 class="ch">Guided Lab: implementar una arquitectura serverless</h2><p>Subes un archivo a <b>S3</b>, eso <b>invoca una función Lambda</b>, la función carga los datos en <b>DynamoDB</b> y una página de <b>dashboard</b> los lee directamente de la tabla. Sin ninguna instancia EC2. Aquí lo desarmamos con flujos animados y simulaciones.</p></div>
+<div class="key"><b class="t">La idea en 30 segundos</b><p>Con servidores tradicionales compras, aprovisionas y gestionas capacidad. Con <b>Lambda</b> solo entregas <b>código</b> y defines un <b>disparador</b> (<i>trigger</i>): la función corre cuando hace falta —una vez por semana o cientos de veces por segundo— y <b>pagas solo por lo que usas</b>.</p></div>
+<div class="note">ℹ️ <b>Qué es del laboratorio y qué no:</b> mi texto del enunciado llegó <b>cortado</b> tras la descripción general, así que <b>no conozco los pasos exactos ni el código</b> del lab. Lo que viene del enunciado (S3 → Lambda → DynamoDB → dashboard, sin EC2, pago por uso) se toma tal cual. Lo demás es conocimiento general de AWS y lleva la marca <b>➕ más allá del laboratorio</b>. El código y los datos de los ejemplos son <b>ilustrativos</b>, no los del lab.</div>
+<nav class="snav"><a href="#s1">1 · Servidores vs serverless</a><a href="#s2">2 · Arquitectura</a><a href="#s3">3 · Anatomía de Lambda</a><a href="#s4">4 · Sube un archivo</a><a href="#s5">5 · Escalado</a><a href="#s6">6 · Laboratorio de errores</a><a href="#s7">7 · Quiz</a></nav>
+
+<section class="lesson" id="s1"><h3><span class="num">1</span> Servidores tradicionales vs. serverless: el problema de la capacidad</h3>
+ <div class="tags"><span class="tag pred">Predice</span><span class="tag sim">Simulación</span></div>
+ <p>Con un servidor tienes que decidir <b>cuánta capacidad comprar por adelantado</b>. Si pones poca, rechazas peticiones en los picos; si pones mucha, pagas por capacidad ociosa. Con Lambda la capacidad sigue a la demanda. <b>Predice:</b> con una demanda casi nula y un pico ocasional, ¿qué sale más barato?</p>
+ <div class="viz"><div class="panelc"><label>Patrón de demanda<select id="dP"><option value="spike">Pico ocasional (casi nada, un evento puntual)</option><option value="day">Día y noche (sube y baja)</option><option value="const">Constante y alta</option></select></label><label>Capacidad del servidor fijo: <b id="dCV">600</b> peticiones/min<input type="range" id="dC" min="100" max="1200" step="50" value="600"></label></div>
+ <canvas class="cv short" id="dCv" style="height:280px"></canvas>
+ <div class="legend"><span><i style="background:#4f5bd5"></i>demanda</span><span><i style="background:#f2c14e"></i>capacidad ociosa (pagada y sin usar)</span><span><i style="background:#d64545"></i>peticiones rechazadas</span><span><i style="background:#2a9455"></i>serverless (sigue la demanda)</span></div>
+ <div class="stats" id="dSt"></div><div class="out" id="dOut"></div></div>
+ <div class="note">💲 <b>Precios ficticios</b> (no son los de AWS): servidor = 0,02 por hora por cada 100 peticiones/min de capacidad; serverless = 0,000004 por petición. Sirven para comparar tendencias, no para presupuestar.</div></section>
+
+<section class="lesson" id="s2"><h3><span class="num">2</span> La arquitectura del laboratorio, paso a paso</h3>
+ <div class="tags"><span class="tag vis">Flujo animado</span></div>
+ <p>Los pasos 1, 4, 5 y 6 salen del enunciado; los pasos 2 y 3 son el funcionamiento general de un disparador de S3 hacia Lambda (➕).</p>
+ <div class="viz" id="f1"></div>
+ <div class="ana"><b class="t">Qué NO hay aquí</b><p>Ninguna instancia EC2: no hay servidor encendido esperando. La función solo existe «en ejecución» mientras procesa un archivo; el resto del tiempo solo pagas el almacenamiento (S3, DynamoDB), no cómputo ocioso.</p></div></section>
+
+<section class="lesson" id="s3"><h3><span class="num">3</span> Anatomía de una función Lambda (➕ ejemplo ilustrativo)</h3>
+ <div class="tags"><span class="tag">Haz clic en cada pieza</span></div>
+ <div class="cards" id="anat"></div>
+ <p><b>Evento que S3 entrega a la función</b> (resumido):</p><div class="codebox">{ "Records": [ {
+    "eventName": "ObjectCreated:Put",
+    "s3": { "bucket": { "name": "mi-bucket-de-datos" },
+            "object": { "key": "ventas.csv", "size": 412 } }
+} ] }</div>
+ <p><b>Esqueleto de un manejador</b> (Python, solo para ilustrar la idea; el lab trae su propio código):</p>
+ <div class="codebox">def lambda_handler(event, context):
+    bucket = event["Records"][0]["s3"]["bucket"]["name"]
+    key    = event["Records"][0]["s3"]["object"]["key"]
+    texto  = s3.get_object(Bucket=bucket, Key=key)["Body"].read().decode()
+    for fila in texto.splitlines()[1:]:          # salta la cabecera
+        id_, producto, cantidad = fila.split(",")
+        tabla.put_item(Item={"id": id_, "producto": producto,
+                             "cantidad": int(cantidad)})</div></section>
+
+<section class="lesson" id="s4"><h3><span class="num">4</span> Sube un archivo y mira qué pasa (simulación completa)</h3>
+ <div class="tags"><span class="tag pred">Predice</span><span class="tag sim">Simulación</span></div>
+ <p>Elige un archivo de ejemplo y súbelo. Verás el <b>evento</b>, la <b>ejecución de Lambda</b> (arranque en frío o en caliente), el <b>registro</b>, las <b>filas que llegan a DynamoDB</b> y lo que ve el <b>dashboard</b> al refrescar. Prueba el archivo con error y el de IDs repetidos.</p>
+ <div class="viz"><div class="panelc"><label>Archivo a subir<select id="fSel"><option value="peq">ventas_pequeno.csv (5 filas)</option><option value="gra">ventas_grande.csv (40 filas)</option><option value="err">con_error.csv (la fila 4 está dañada)</option><option value="dup">duplicados.csv (IDs repetidos)</option></select></label><label>Clave de partición de la tabla<select id="fKey"><option value="id">solo «id»</option><option value="comp">«id» + número de línea (clave compuesta)</option></select></label><label class="inl"><input type="checkbox" id="fVal"> El código valida las filas (salta las dañadas)</label></div>
+ <div class="btns"><button class="btn fog" id="fGo">⬆ Subir a S3</button><button class="btn ghost" id="fDash">📊 Refrescar dashboard</button><button class="btn ghost" id="fClr">🗑 Vaciar tabla</button></div>
+ <div id="f4"></div>
+ <div class="twocol"><div><b>📝 Registro de la ejecución (ilustrativo)</b><div class="logbox" id="fLog">Sube un archivo para ver el registro.</div><div class="stats" style="margin-top:8px"><div class="stat"><b id="fCold">–</b><span>tipo de arranque</span></div><div class="stat"><b id="fDur">–</b><span>duración (ms)</span></div><div class="stat"><b id="fInv">0</b><span>invocaciones totales</span></div></div></div>
+ <div><b>🗄 Tabla DynamoDB</b><div style="max-height:200px;overflow:auto"><table class="dyn" id="fTbl"></table></div><div class="stats" style="margin-top:8px"><div class="stat"><b id="fCnt">0</b><span>ítems en la tabla</span></div></div></div></div>
+ <div class="verdict" id="fV">Elige un archivo y súbelo.</div>
+ <div class="viz" style="margin-top:10px"><b>📊 Dashboard</b> (lee directamente de DynamoDB; <i>no</i> llama a Lambda)<div id="fDashBox" style="margin-top:6px"><span style="color:#98a3b8">Pulsa «Refrescar dashboard» después de subir archivos.</span></div></div></div>
+ <div class="ana"><b class="t">➕ Dos ideas que la simulación te enseña</b><p><b>1) Ítems = claves únicas, no filas.</b> Si dos filas comparten la clave de partición, <code>put_item</code> <b>sobrescribe</b>: la tabla tendrá menos ítems que filas. <b>2) Reintentos.</b> Cuando S3 invoca Lambda de forma asíncrona y la función falla, Lambda <b>reintenta</b> (por defecto 2 veces). Como <code>put_item</code> con la misma clave es idempotente, repetir no duplica; pero conviene diseñar el código pensando en reejecuciones.</p></div></section>
+
+<section class="lesson" id="s5"><h3><span class="num">5</span> Escalado automático: cientos de subidas a la vez</h3>
+ <div class="tags"><span class="tag pred">Predice</span><span class="tag sim">Simulación</span></div>
+ <p>Lambda crea <b>un entorno de ejecución por cada invocación simultánea</b> (➕ detalle general). El primero en cada entorno sufre un <b>arranque en frío</b>; los siguientes reutilizan el entorno «caliente». Compara con un servidor fijo de <b>4 hilos</b>. <b>Predice:</b> ¿cuántos entornos se crearán si llegan 40 archivos a la vez?</p>
+ <div class="viz"><div class="panelc"><label>Archivos que llegan: <b id="nV">40</b><input type="range" id="nS" min="1" max="80" value="40"></label><label>Repartidos en: <b id="spV">0</b> s (0 = todos a la vez)<input type="range" id="spS" min="0" max="20" value="0"></label><label>Límite de concurrencia (simulado): <b id="lmV">30</b><input type="range" id="lmS" min="5" max="60" value="30"></label></div>
+ <div class="lanes"><svg viewBox="0 0 900 330" class="gsvg" id="cSvg"></svg></div>
+ <div class="legend"><span><i style="background:#d9780a"></i>arranque en frío</span><span><i style="background:#2a9455"></i>ejecución</span><span><i style="background:#c4ccdc"></i>esperando en cola</span></div>
+ <div class="stats" id="cSt"></div><div class="out" id="cOut"></div></div>
+ <div class="ana"><b class="t">➕ Más allá del laboratorio</b><p>Lambda tiene un <b>límite de concurrencia</b> por cuenta y región (ajustable) y un <b>tiempo máximo por invocación</b> (15 minutos). Por eso no sirve para tareas muy largas. El arranque en frío añade latencia a la primera invocación de cada entorno; para cargas donde importa cada milisegundo hay que tenerlo en cuenta.</p></div></section>
+
+<section class="lesson" id="s6"><h3><span class="num">6</span> Laboratorio de errores: rompe la cadena y mira dónde muere</h3>
+ <div class="tags"><span class="tag pred">Predice</span><span class="tag sim">Simulación</span></div>
+ <p>Una arquitectura serverless tiene varias «costuras» con permisos. Quita una, sube un archivo y mira <b>en qué punto exacto falla</b> y qué síntoma verías. (Los nombres de los errores son los habituales de AWS, ➕ conocimiento general.)</p>
+ <div class="viz"><div class="panelc" id="miscs"></div><div id="f6"></div><div class="btns"><button class="btn fog" id="mGo">▶ Subir un archivo</button><button class="btn ghost" id="mRst">↺ Todo configurado</button></div><ul class="steps" id="mSt"></ul><div class="verdict" id="mV">Pulsa «Subir un archivo».</div></div></section>
+
+<section class="lesson" id="s7"><h3><span class="num">7</span> Comprueba lo aprendido</h3><div id="quiz"></div>
+ <div class="key"><b class="t">Resumen</b><p>① Serverless = sin gestionar servidores; solo código + disparador. ② S3 invoca a Lambda cuando se crea un objeto. ③ Lambda carga los datos en DynamoDB. ④ El dashboard lee de DynamoDB directamente. ⑤ Pagas por uso, no por capacidad ociosa. ⑥ Lo que más falla: permisos y nombres de recursos.</p></div></section>
+<footer>Simulaciones didácticas basadas en la descripción del «Guided Lab: Implementing a Serverless Architecture on AWS». Precios y código ficticios/ilustrativos.</footer>
+</main>
+<script>
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const NS='http://www.w3.org/2000/svg';
+let store={};try{store=JSON.parse(localStorage.getItem('lamq')||'{}')}catch(e){}const QS=[];
+const prog=()=>{const ok=QS.filter(i=>store[i]===1).length;$('#progtxt').textContent=ok+'/'+QS.length;$('#progbar').style.width=QS.length?ok/QS.length*100+'%':'0'};
+/* ============ FLOW ENGINE ============ */
+let FID=0;
+function Flow(el,cfg){const id=++FID,N={};cfg.nodes.forEach(n=>N[n.id]=n);let s=`<svg viewBox="0 0 ${cfg.w} ${cfg.h}" class="gsvg" id="fs${id}"><defs><marker id="ma${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#7f8aa3"/></marker></defs>`;
+  const ep=(a,b,bend=0)=>{const A=N[a],B=N[b];let dx=B.x-A.x,dy=B.y-A.y;const L=Math.hypot(dx,dy)||1,ux=dx/L,uy=dy/L;const sh=(n,ux,uy)=>{const hw=n.w/2,hh=n.h/2;const t=Math.min(hw/Math.abs(ux||1e-9),hh/Math.abs(uy||1e-9));return t+4};const sa=sh(A,ux,uy),sb=sh(B,ux,uy);const x1=A.x+ux*sa,y1=A.y+uy*sa,x2=B.x-ux*sb,y2=B.y-uy*sb;const mx=(x1+x2)/2-uy*bend,my=(y1+y2)/2+ux*bend;return{d:`M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}`,x1,y1,x2,y2,mx,my}};
+  cfg.edges.forEach(e=>{const p=ep(e[0],e[1],(e[2]||{}).bend||0);e._p=p;s+=`<path class="ed ${(e[2]||{}).cls||''}" id="e${id}_${e[0]}_${e[1]}" d="${p.d}" marker-end="url(#ma${id})"/>`;if((e[2]||{}).label)s+=`<text class="edl" x="${p.mx}" y="${p.my-5}">${e[2].label}</text>`});
+  cfg.nodes.forEach(n=>{const ls=n.label.split('\n');s+=`<g class="nd2 ${n.k||''}" id="n${id}_${n.id}"><rect x="${n.x-n.w/2}" y="${n.y-n.h/2}" width="${n.w}" height="${n.h}" rx="12"/><text x="${n.x}" y="${n.y-n.h/2+26}" font-size="24">${n.icon||''}</text>${ls.map((l,i)=>`<text x="${n.x}" y="${n.y-n.h/2+44+i*14}" font-size="12" font-weight="${i?400:700}" fill="#1c2433">${l}</text>`).join('')}</g>`});
+  s+=`<g id="pk${id}"></g></svg><div class="ginfo" id="gi${id}">${cfg.hint||''}</div>`;
+  if(cfg.steps)s+=`<div class="gctl"><button class="btn ghost" data-a="p">◀</button><button class="btn fog" data-a="n">Siguiente ▶</button><button class="btn ghost" data-a="a">▶ Auto</button><button class="btn ghost" data-a="r">↺</button><span class="cnt"></span></div>`;
+  el.innerHTML=s;const svg=$('#fs'+id,el),pk=$('#pk'+id,el),info=$('#gi'+id,el);const api={id,N};
+  api.hi=(ns,es,dim=true)=>{cfg.nodes.forEach(n=>{const g=$('#n'+id+'_'+n.id,el);g.classList.toggle('on',ns.includes(n.id));g.classList.toggle('dim',dim&&(ns.length||es.length)&&!ns.includes(n.id))});cfg.edges.forEach(e=>{const k=e[0]+'>'+e[1],p=$('#e'+id+'_'+e[0]+'_'+e[1],el);p.classList.toggle('on',es.includes(k));p.classList.toggle('dim',dim&&(ns.length||es.length)&&!es.includes(k));p.style.opacity=(dim&&(ns.length||es.length)&&!es.includes(k))?.25:1})};
+  api.say=t=>info.innerHTML=t;
+  api.fly=(a,b,col='#0e9f8e',ms=700)=>new Promise(res=>{const p=$('#e'+id+'_'+a+'_'+b,el);if(!p){res();return}const L=p.getTotalLength(),c=document.createElementNS(NS,'circle');c.setAttribute('r',8);c.setAttribute('fill',col);c.setAttribute('stroke','#fff');c.setAttribute('stroke-width','2.5');pk.appendChild(c);const t0=performance.now();(function f(t){const k=clamp((t-t0)/ms,0,1),pt=p.getPointAtLength(L*k);c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);if(k<1)requestAnimationFrame(f);else{c.remove();res()}})(t0)});
+  api.flyPart=(a,b,col,ms=600)=>new Promise(res=>{const p=$('#e'+id+'_'+a+'_'+b,el),L=p.getTotalLength(),c=document.createElementNS(NS,'circle');c.setAttribute('r',8);c.setAttribute('fill',col);c.setAttribute('stroke','#fff');c.setAttribute('stroke-width','2.5');pk.appendChild(c);const t0=performance.now();(function f(t){const k=clamp((t-t0)/ms,0,1)*.55,pt=p.getPointAtLength(L*k);c.setAttribute('cx',pt.x);c.setAttribute('cy',pt.y);if(t-t0<ms)requestAnimationFrame(f);else{c.remove();res()}})(t0)});
+  api.mark=(a,b,bad)=>{const p=$('#e'+id+'_'+a+'_'+b,el);p.classList.toggle('bad',bad);if(bad){const E=cfg.edges.find(e=>e[0]===a&&e[1]===b)._p;pk.insertAdjacentHTML('beforeend',`<text x="${E.mx}" y="${E.my+8}" font-size="26" text-anchor="middle">❌</text>`)}};
+  api.dead=(n,v)=>{$('#n'+id+'_'+n,el).classList.toggle('dead',v)};
+  api.clear=()=>{pk.innerHTML='';$$('.ed',el).forEach(p=>p.classList.remove('bad'));cfg.nodes.forEach(n=>api.dead(n.id,false));api.hi([],[])};
+  if(cfg.steps){let i=-1,timer=null;const cnt=$('.cnt',el);const go=async k=>{i=clamp(k,-1,cfg.steps.length-1);if(i<0){api.clear();api.say(cfg.hint||'');cnt.textContent='';return}const st=cfg.steps[i];api.hi(st.on||[],st.edges||[]);api.say(`<b>Paso ${i+1}/${cfg.steps.length}.</b> ${st.t}`);cnt.textContent=`${i+1} / ${cfg.steps.length}`;for(const e of(st.edges||[])){const [a,b]=e.split('>');api.fly(a,b,st.col||'#0e9f8e',650)}};
+    const stop=()=>{clearInterval(timer);timer=null;$('[data-a=a]',el).textContent='▶ Auto'};$('[data-a=n]',el).onclick=()=>{stop();go(i>=cfg.steps.length-1?0:i+1)};$('[data-a=p]',el).onclick=()=>{stop();go(i-1)};$('[data-a=r]',el).onclick=()=>{stop();go(-1)};$('[data-a=a]',el).onclick=function(){if(timer){stop();return}this.textContent='⏸ Pausa';go(i>=cfg.steps.length-1?0:i+1);timer=setInterval(()=>{if(i>=cfg.steps.length-1){stop();return}go(i+1)},3400)}}
+  return api}
+const nd=(id,x,y,label,icon,k,w=128,h=70)=>({id,x,y,label,icon,k,w,h});
+
+const ARCH={nodes:[nd('us',70,210,'Usuario\nsube un archivo','🧑‍💻','user',120),nd('s3',255,210,'Bucket S3\n(archivos)','🪣','aws'),nd('lam',535,210,'Función Lambda\n(tu código)','⚡','app',140),nd('db',775,210,'DynamoDB\n(tabla)','🗄️','aws'),nd('da',775,70,'Dashboard\n(navegador)','📊','user'),nd('lg',535,370,'CloudWatch Logs\n(➕ registros)','📝','n',140)],
+ edges:[['us','s3',{label:'sube'}],['s3','lam',{label:'evento (trigger)'}],['lam','s3',{label:'lee el archivo',bend:78}],['lam','db',{label:'escribe filas'}],['da','db',{label:'consulta directa'}],['lam','lg',{label:'logs',cls:'dash'}]]};
+Flow($('#f1'),{w:900,h:430,hint:'Pulsa «Siguiente» para recorrer el flujo.',...ARCH,steps:[
+ {on:['us','s3'],edges:['us>s3'],t:'<b>1.</b> Se <b>sube un archivo a S3</b> (enunciado: la función se invoca cuando se sube un archivo).'},
+ {on:['s3','lam'],edges:['s3>lam'],col:'#8b5cf6',t:'<b>2. ➕</b> S3 detecta el objeto creado y <b>dispara el trigger</b>: invoca a la función Lambda pasándole un <b>evento</b> con el bucket y el nombre del archivo. No hay ningún servidor encendido esperando: Lambda arranca un entorno solo para esta ejecución.'},
+ {on:['lam','s3'],edges:['lam>s3'],col:'#d9780a',t:'<b>3. ➕</b> La función <b>lee el archivo</b> del bucket (necesita permiso) y recorre sus filas.'},
+ {on:['lam','db','lg'],edges:['lam>db','lam>lg'],col:'#d9780a',t:'<b>4.</b> La función <b>carga los datos en la tabla DynamoDB</b> (enunciado). ➕ Además deja un registro en CloudWatch Logs.'},
+ {on:['da','db'],edges:['da>db'],t:'<b>5.</b> El <b>dashboard</b> recupera los datos <b>directamente de DynamoDB</b> (enunciado): no pasa por la función Lambda.'},
+ {on:['lam'],edges:[],t:'<b>6.</b> Al terminar, la función deja de ejecutarse. <b>Sin EC2</b> y sin cómputo ocioso: pagas solo por lo que usas.'}]});
+/* ===== 1. CAPACIDAD ===== */
+(function(){const SL=96;const pat={spike:i=>(i>=40&&i<42)?900:5,day:i=>{const h=i/4;return Math.max(20,100+560*Math.max(0,Math.sin((h-6)/12*Math.PI)))},const:i=>1000};
+  function draw(){const p=$('#dP').value,cap=+$('#dC').value;$('#dCV').textContent=cap;const D=Array.from({length:SL},(_,i)=>pat[p](i));const cv=$('#dCv'),r=cv.getBoundingClientRect();if(!r.width)return;const dpr=window.devicePixelRatio||1;cv.width=r.width*dpr;cv.height=r.height*dpr;const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.clearRect(0,0,r.width,r.height);const W=r.width,H=r.height,pad=40,mx=1300,X=i=>pad+i/(SL-1)*(W-pad-10),Y=v=>H-24-v/mx*(H-40);
+    c.fillStyle='#6b778c';c.font='11px system-ui';c.textAlign='center';[0,6,12,18,24].forEach(h=>c.fillText(h+' h',pad+h/24*(W-pad-10),H-8));c.textAlign='right';[0,400,800,1200].forEach(v=>{c.fillText(v,pad-4,Y(v)+4);c.strokeStyle='#eef1f8';c.beginPath();c.moveTo(pad,Y(v));c.lineTo(W-6,Y(v));c.stroke()});
+    let served=0,drop=0,idle=0,tot=0;D.forEach((d,i)=>{const s=Math.min(d,cap);served+=s*15;drop+=Math.max(0,d-cap)*15;idle+=(cap-s)*15;tot+=d*15;const x0=X(i)-(W-pad-10)/(SL-1)/2,w=(W-pad-10)/(SL-1)+1;c.fillStyle='rgba(242,193,78,.55)';c.fillRect(x0,Y(cap),w,Y(s)-Y(cap));if(d>cap){c.fillStyle='rgba(214,69,69,.65)';c.fillRect(x0,Y(d),w,Y(cap)-Y(d))}});
+    c.beginPath();D.forEach((d,i)=>{i?c.lineTo(X(i),Y(d)):c.moveTo(X(i),Y(d))});c.strokeStyle='#4f5bd5';c.lineWidth=2.5;c.stroke();c.setLineDash([6,4]);c.strokeStyle='#8a4a05';c.beginPath();c.moveTo(pad,Y(cap));c.lineTo(W-6,Y(cap));c.stroke();c.setLineDash([]);c.fillStyle='#8a4a05';c.textAlign='left';c.fillText('capacidad fija',pad+4,Y(cap)-5);
+    const cs=cap/100*.02*24,cl=tot*.000004;$('#dSt').innerHTML=`<div class="stat"><b>${(drop/tot*100||0).toFixed(1)} %</b><span>peticiones rechazadas por el servidor fijo</span></div><div class="stat"><b>${(idle/(cap*1440)*100).toFixed(0)} %</b><span>de la capacidad pagada queda ociosa</span></div><div class="stat"><b>${cs.toFixed(2)}</b><span>coste/día servidor fijo (ficticio)</span></div><div class="stat"><b style="color:#2a9455">${cl.toFixed(2)}</b><span>coste/día serverless (ficticio)</span></div>`;
+    $('#dOut').innerHTML=p==='spike'?(cap<900?`Con el pico de 900 req/min y capacidad ${cap}: el servidor <b>rechaza</b> parte del pico. Para no rechazar necesitas ≥ 900 y pagarlo <b>las 24 horas</b>; serverless atiende el pico y casi no cuesta el resto del día.`:`Capacidad suficiente para el pico, pero casi todo el día está <b>ociosa</b> (${(idle/(cap*1440)*100).toFixed(0)} %) y la pagas igual.`):p==='day'?'Con demanda variable, el servidor fijo o desperdicia (de noche) o rechaza (a mediodía); serverless sigue la curva.':(cl>cs?'Con una demanda <b>constante y alta</b> serverless puede salir <b>más caro</b> que un servidor bien dimensionado: no es siempre la opción más barata (➕ conocimiento general).':'Con demanda constante el coste de ambos es comparable.')}
+  ['dP','dC'].forEach(i=>$('#'+i).oninput=draw);window.addEventListener('resize',draw);draw();
+})();
+/* ===== 3. ANATOMÍA ===== */
+(function(){const A=[['🎯 Trigger','El «disparador»: aquí, <b>una notificación de S3</b> al crearse un objeto. Define <i>cuándo</i> corre la función.'],['📦 Evento','El JSON que recibe la función: qué bucket, qué archivo, qué tipo de evento.'],['🧩 Handler','La función de entrada de tu código. Lambda la llama con <code>(event, context)</code>.'],['🔑 Rol de ejecución (➕)','Los permisos que la función usa: leer de S3, escribir en DynamoDB, escribir logs.'],['🌡 Arranque en frío (➕)','Si no hay un entorno listo, Lambda lo crea y carga tu código: añade latencia a esa primera invocación. Los siguientes reutilizan el entorno «caliente».'],['⏱ Timeout y memoria (➕)','Cada función tiene un tiempo máximo (hasta 15 min) y una memoria configurada; a más memoria, más CPU. Facturas tiempo × memoria + número de invocaciones.']];
+  $('#anat').innerHTML=A.map(a=>`<div class="flip"><div class="in"><div class="fa">${a[0]}<small>clic para ver más</small></div><div class="fb">${a[1]}</div></div></div>`).join('');$$('#anat .flip').forEach(f=>f.onclick=()=>f.classList.toggle('f'))})();
+/* ===== 4. SUBIR ARCHIVO ===== */
+(function(){const F=Flow($('#f4'),{w:900,h:430,hint:'',...ARCH});let table=[],inv=0,warm=0,busy=false,nline=0;
+  const PRODS=['Lápiz','Cuaderno','Mochila','Regla','Tijeras','Pegamento'];
+  const FILES={peq:()=>[[1,'Lápiz',10],[2,'Cuaderno',4],[3,'Mochila',2],[4,'Regla',7],[5,'Tijeras',3]],gra:()=>Array.from({length:40},(_,i)=>[100+i,PRODS[i%6],1+(i*7)%9]),err:()=>[[1,'Lápiz',10],[2,'Cuaderno',4],[3,'Mochila',2],[4,'Regla','abc'],[5,'Tijeras',3],[6,'Pegamento',8]],dup:()=>[[1,'Lápiz',10],[2,'Cuaderno',4],[1,'Mochila',2],[2,'Regla',7],[3,'Tijeras',3],[1,'Pegamento',9]]};
+  const fname={peq:'ventas_pequeno.csv',gra:'ventas_grande.csv',err:'con_error.csv',dup:'duplicados.csv'};
+  const esc=s=>String(s).replace(/</g,'&lt;');
+  function renderTbl(newKeys=[]){$('#fCnt').textContent=table.length;$('#fTbl').innerHTML='<tr><th>id</th><th>producto</th><th>cantidad</th></tr>'+table.slice(-30).map(it=>`<tr class="${newKeys.includes(it.k)?'new':''}"><td>${esc(it.k)}</td><td>${esc(it.p)}</td><td>${it.q}</td></tr>`).join('')+(table.length>30?`<tr><td colspan="3" style="color:#6b778c">… y ${table.length-30} más</td></tr>`:'')}
+  const log=(l,c='')=>{$('#fLog').innerHTML+=(c?`<span class="${c}">${l}</span>`:l)+'\n';$('#fLog').scrollTop=1e9};
+  async function go(){if(busy)return;busy=true;F.clear();const k=$('#fSel').value,rows=FILES[k](),val=$('#fVal').checked,key=$('#fKey').value,now=Date.now();$('#fLog').innerHTML='';
+    const cold=!(warm&&now-warm<30000);inv++;$('#fInv').textContent=inv;
+    F.hi(['us','s3'],['us>s3']);await F.fly('us','s3','#0e9f8e',600);log(`S3: objeto creado → ${fname[k]} (${rows.length+1} líneas)`);
+    F.hi(['s3','lam'],['s3>lam']);await F.fly('s3','lam','#8b5cf6',650);const id='a1b2-'+inv;log(`START RequestId: ${id}`);
+    const init=cold?300+Math.round(Math.random()*200):0;if(cold){log(`INIT: arranque en frío, ${init} ms cargando el entorno y el código`,'w')}else log('Entorno caliente reutilizado (sin arranque en frío)','g');$('#fCold').textContent=cold?'❄ frío':'🔥 caliente';
+    F.hi(['lam','s3'],['lam>s3']);await F.fly('lam','s3','#d9780a',600);log(`Lectura de ${fname[k]} desde S3`);
+    F.hi(['lam','db','lg'],['lam>db','lam>lg']);let written=0,fail=null,skipped=0;const keys=[],seen=new Set(table.map(t=>t.k));let attempts=0;const MAX=1;
+    for(let i=0;i<rows.length;i++){const [rid,p,q]=rows[i];if(typeof q!=='number'){if(val){skipped++;log(`WARN fila ${i+1}: cantidad inválida («${q}»), se salta`,'w');continue}fail={row:i+1,q};break}
+      const kk=key==='id'?String(rid):rid+'#'+(i+1),ex=table.findIndex(t=>t.k===kk);if(ex>=0)table[ex]={k:kk,p,q};else table.push({k:kk,p,q});keys.push(kk);written++;if(i%3===0||rows.length<10){F.fly('lam','db','#d9780a',420);await sleep(rows.length>20?60:140)}}
+    renderTbl(keys);
+    let dur=init+20+rows.length*8;
+    if(fail){log(`ERROR fila ${fail.row}: ValueError: invalid literal for int(): '${fail.q}'`,'e');log('Traceback… (la función termina con error)','e');
+      log('➕ Invocación asíncrona fallida: Lambda reintenta (por defecto 2 veces) tras un tiempo de espera…','w');for(let a=1;a<=2;a++){log(`Reintento ${a}: reescribe las filas 1–${fail.row-1} (put_item con la misma clave: no duplica) y vuelve a fallar en la fila ${fail.row}`,'w')}dur=init+20+fail.row*8}
+    log(`END RequestId: ${id}`);log(`REPORT Duration: ${dur-init} ms  Init Duration: ${init} ms  (ilustrativo)`);
+    $('#fDur').textContent=dur;warm=Date.now();
+    const V=$('#fV');if(fail){V.className='verdict pos';V.innerHTML=`❌ La función falló en la fila ${fail.row}: se cargaron <b>${written}</b> filas antes del error y el resto <b>no llegó</b>. Prueba a marcar «El código valida las filas».`}else{const uniq=new Set(keys).size;V.className='verdict '+(uniq<rows.length-skipped?'pos':'neg');V.innerHTML=skipped?`⚠ Se cargaron ${written} filas y se saltó ${skipped} dañada. La tabla tiene ${table.length} ítems.`:uniq<written?`⚠ El archivo tenía <b>${written}</b> filas pero solo se escribieron <b>${uniq}</b> claves distintas: las filas con la misma clave de partición <b>se sobrescribieron entre sí</b> (y pueden pisar ítems que ya existían). Prueba la clave compuesta.`:`✅ ${written} filas procesadas y cargadas en DynamoDB.`}
+    await sleep(500);F.clear();busy=false}
+  function dash(){const T=table;if(!T.length){$('#fDashBox').innerHTML='<span style="color:#98a3b8">La tabla está vacía: el dashboard no tiene nada que mostrar.</span>';return}const by={};T.forEach(t=>by[t.p]=(by[t.p]||0)+t.q);const mx=Math.max(...Object.values(by));$('#fDashBox').innerHTML=`<div class="stats"><div class="stat"><b>${T.length}</b><span>ítems leídos</span></div><div class="stat"><b>${T.reduce((s,t)=>s+t.q,0)}</b><span>unidades totales</span></div></div>`+Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([p,q])=>`<div class="meter"><span>${esc(p)}</span><div class="bar"><i style="width:${q/mx*100}%;background:#4f5bd5"></i></div><b>${q}</b></div>`).join('')}
+  $('#fGo').onclick=go;$('#fDash').onclick=dash;$('#fClr').onclick=()=>{table=[];renderTbl();$('#fDashBox').innerHTML='<span style="color:#98a3b8">Tabla vaciada.</span>'};renderTbl();
+})();
+/* ===== 5. ESCALADO ===== */
+(function(){function sim(){const N=+$('#nS').value,sp=+$('#spS').value,lim=+$('#lmS').value;$('#nV').textContent=N;$('#spV').textContent=sp;$('#lmV').textContent=lim;const COLD=.6,EX=1.5,KEEP=30;const envs=[],ev=[];let cold=0,warm=0,maxw=0;
+    for(let i=0;i<N;i++){const t=N>1?i*sp/(N-1):0;let e=envs.filter(x=>x.free<=t&&x.keep>=t).sort((a,b)=>a.free-b.free)[0],st,isCold=false,wait=0;
+      if(e){st=t;warm++}else if(envs.length<lim){e={free:0,keep:0,id:envs.length};envs.push(e);st=t;isCold=true;cold++}else{e=envs.slice().sort((a,b)=>a.free-b.free)[0];st=Math.max(t,e.free);wait=st-t;isCold=false;warm++;maxw=Math.max(maxw,wait)}
+      const init=isCold?COLD:0,end=st+init+EX;e.free=end;e.keep=end+KEEP;ev.push({e:e.id,t,st,init,end,wait,isCold})}
+    const last=Math.max(...ev.map(x=>x.end)),W=900,H=330,pad=44,rows=Math.min(envs.length,30),rh=Math.min(16,(H-50)/Math.max(rows,1)),sc=(W-pad-10)/Math.max(last,1);let s='';
+    for(let k=0;k<=Math.ceil(last);k+=Math.max(1,Math.ceil(last/10)))s+=`<line x1="${pad+k*sc}" y1="14" x2="${pad+k*sc}" y2="${H-24}" stroke="#eef1f8"/><text x="${pad+k*sc}" y="${H-8}" font-size="11" fill="#6b778c" text-anchor="middle">${k}s</text>`;
+    ev.forEach(x=>{if(x.e>=30)return;const y=18+x.e*rh;if(x.wait>0)s+=`<rect x="${pad+x.t*sc}" y="${y}" width="${x.wait*sc}" height="${rh-3}" fill="#c4ccdc"/>`;if(x.init)s+=`<rect x="${pad+x.st*sc}" y="${y}" width="${x.init*sc}" height="${rh-3}" fill="#d9780a"/>`;s+=`<rect x="${pad+(x.st+x.init)*sc}" y="${y}" width="${Math.max(1,(x.end-x.st-x.init)*sc)}" height="${rh-3}" fill="#2a9455"/>`});
+    for(let i=0;i<rows;i++)s+=`<text x="${pad-4}" y="${18+i*rh+rh-5}" font-size="9" fill="#6b778c" text-anchor="end">${i+1}</text>`;s+=`<text x="4" y="12" font-size="11" fill="#3a475f">entorno →</text>`;if(envs.length>30)s+=`<text x="${W-10}" y="${H-30}" font-size="11" fill="#6b778c" text-anchor="end">(se muestran 30 de ${envs.length} entornos)</text>`;
+    $('#cSvg').innerHTML=s;const fixed=Math.ceil(N/4)*EX;
+    $('#cSt').innerHTML=`<div class="stat"><b>${envs.length}</b><span>entornos creados (concurrencia máx.)</span></div><div class="stat"><b>${cold}</b><span>arranques en frío</span></div><div class="stat"><b>${warm}</b><span>arranques en caliente</span></div><div class="stat"><b>${last.toFixed(1)} s</b><span>hasta terminar el último (Lambda)</span></div><div class="stat"><b>${(sp+fixed).toFixed(1)} s</b><span>servidor fijo de 4 hilos (aprox.)</span></div>`;
+    $('#cOut').innerHTML=maxw>0?`⚠ Se alcanzó el <b>límite de concurrencia (${lim})</b>: ${ev.filter(x=>x.wait>0).length} invocaciones <b>esperaron en cola</b> (hasta ${maxw.toFixed(1)} s) en vez de arrancar un entorno nuevo.`:N>1&&sp===0?`Todas llegan a la vez: Lambda crea <b>${envs.length} entornos</b> en paralelo; cada uno paga un arranque en frío una sola vez. Un servidor fijo de 4 hilos tardaría ≈ ${fixed.toFixed(0)} s.`:`Con llegadas repartidas, los entornos «calientes» se <b>reutilizan</b> (${warm} arranques en caliente) y se crean menos.`}
+  ['nS','spS','lmS'].forEach(i=>$('#'+i).oninput=sim);sim();
+})();
+/* ===== 6. ERRORES ===== */
+(function(){const C=[['trig','Trigger de S3 → Lambda creado'],['perm','S3 tiene permiso para invocar la función'],['rs3','El rol de Lambda puede leer del bucket (s3:GetObject)'],['rdb','El rol de Lambda puede escribir en DynamoDB (PutItem)'],['tbl','El nombre de la tabla en el código es correcto'],['tmo','El timeout de la función es suficiente'],['dash','El dashboard tiene permisos de lectura sobre la tabla']];const st={};C.forEach(c=>st[c[0]]=true);
+  $('#miscs').innerHTML=C.map(c=>`<label class="inl"><input type="checkbox" data-c="${c[0]}" checked> ${c[1]}</label>`).join('');$$('[data-c]').forEach(b=>b.onchange=()=>{st[b.dataset.c]=b.checked});
+  const F=Flow($('#f6'),{w:900,h:430,hint:'',...ARCH});let busy=false;
+  async function run(){if(busy)return;busy=true;F.clear();const ul=$('#mSt'),V=$('#mV');ul.innerHTML='';V.className='verdict';V.textContent='Procesando…';const S=[];
+    S.push({t:'El usuario sube un archivo al bucket de S3.',e:[['us','s3',1]]});
+    const trig=st.trig&&st.perm;S.push({t:!st.trig?'<b>No existe el trigger</b>: S3 guarda el archivo pero no avisa a nadie. En CloudWatch <b>no aparece ninguna ejecución</b>.':!st.perm?'S3 intenta invocar la función pero <b>no tiene permiso</b> (falta la política basada en recursos de Lambda). La función no se ejecuta. (Al crear el trigger desde la consola, AWS suele añadirla automáticamente.)':'S3 detecta el objeto creado e <b>invoca la función Lambda</b>.',e:[['s3','lam',trig]]});
+    let ok=trig;if(ok){S.push({t:st.rs3?'La función <b>lee el archivo</b> del bucket.':'<b>AccessDenied</b> al leer el objeto: el rol de ejecución no incluye <code>s3:GetObject</code>. La función falla y lo registra en los logs.',e:[['lam','s3',st.rs3]]});ok=st.rs3}
+    if(ok){const w=st.rdb&&st.tbl&&st.tmo;S.push({t:!st.rdb?'<b>AccessDeniedException</b> al escribir en DynamoDB: al rol le falta <code>dynamodb:PutItem</code>.':!st.tbl?'<b>ResourceNotFoundException</b>: la tabla que indica el código <b>no existe</b> (nombre mal escrito o región distinta).':!st.tmo?'<b>Task timed out</b>: la función agota su tiempo máximo a mitad de la carga; solo llegan algunas filas.':'La función <b>carga las filas en DynamoDB</b> y registra la ejecución.',e:[['lam','db',w],['lam','lg',1]]});ok=w}
+    if(ok)S.push({t:st.dash?'El dashboard <b>consulta directamente DynamoDB</b> y muestra los datos.':'El dashboard no tiene permiso de lectura: <b>queda vacío o con error</b> aunque los datos estén en la tabla.',e:[['da','db',st.dash]]});
+    ul.innerHTML=S.map((s,i)=>`<li id="mi${i}"><span class="n">${i+1}</span><span>${s.t}</span></li>`).join('');
+    for(let i=0;i<S.length;i++){const li=$('#mi'+i),s=S[i];li.classList.add('on');F.hi([...new Set(s.e.flatMap(x=>[x[0],x[1]]))],s.e.map(x=>x[0]+'>'+x[1]));await Promise.all(s.e.map(x=>x[2]?F.fly(x[0],x[1],'#0e9f8e',650):F.flyPart(x[0],x[1],'#d64545',650).then(()=>F.mark(x[0],x[1],true))));li.classList.remove('on');li.classList.add(s.e.every(x=>x[2])?'ok':'no');await sleep(220)}
+    F.hi([],[]);const good=S.length===5&&S.every(s=>s.e.every(x=>x[2]));V.className='verdict '+(good?'neg':'pos');V.innerHTML=good?'✅ Toda la cadena funciona de extremo a extremo.':'❌ La cadena se rompe en el último paso en rojo. Revisa el permiso o el nombre indicado.';busy=false}
+  $('#mGo').onclick=run;$('#mRst').onclick=()=>{if(busy)return;C.forEach(c=>st[c[0]]=true);$$('[data-c]').forEach(b=>b.checked=true);F.clear();$('#mSt').innerHTML='';$('#mV').className='verdict';$('#mV').textContent='Pulsa «Subir un archivo».'};
+})();
+/* ===== QUIZ ===== */
+(function(){const Q=[{id:'l1',q:'¿Qué necesitas aportar para ejecutar código en Lambda, según el enunciado?',o:['El código y un disparador (trigger)','Un servidor EC2 y un balanceador','Una máquina virtual con el sistema operativo','Un contrato de capacidad anual'],a:0,w:'Solo código y un trigger: la función corre cuando hace falta, sin servidores que aprovisionar.'},
+ {id:'l2',q:'¿Qué hace que la arquitectura del lab sea «serverless»?',o:['No usa ninguna instancia EC2 que gestionar','No usa bases de datos','No usa red','Todo corre en el navegador'],a:0,w:'Ni EC2 ni capacidad ociosa: S3, Lambda y DynamoDB son servicios gestionados.'},
+ {id:'l3',q:'¿Cuándo se ejecuta la función Lambda en el lab?',o:['Cada segundo, con un temporizador','Cuando se sube un archivo a S3','Cuando alguien abre el dashboard','Solo manualmente'],a:1,w:'El trigger es el evento de creación de un objeto en S3.'},
+ {id:'l4',q:'¿De dónde obtiene el dashboard los datos?',o:['De la función Lambda','Directamente de la tabla DynamoDB','De un servidor EC2','Del bucket S3'],a:1,w:'Según el enunciado, el dashboard recupera los datos directamente de DynamoDB.'},
+ {id:'l5',q:'Tu tráfico es casi nulo salvo un pico semanal. ¿Qué modelo suele encajar mejor en coste?',o:['Un servidor fijo dimensionado para el pico','Lambda: pagas por uso','Dos servidores fijos','Es indiferente'],a:1,w:'Con demanda esporádica, pagar capacidad 24/7 para el pico desperdicia dinero; Lambda cobra por ejecución.'},
+ {id:'l6',q:'➕ Un archivo con 6 filas y 3 IDs repetidos crea menos ítems en DynamoDB. ¿Por qué?',o:['Lambda borra duplicados','put_item con una clave existente sobrescribe el ítem','DynamoDB solo admite 3 ítems','S3 elimina filas'],a:1,w:'Los ítems se identifican por su clave: repetir la clave sobrescribe, no añade.'},
+ {id:'l7',q:'➕ La función no se ejecuta nunca y CloudWatch no muestra invocaciones. ¿Qué revisarías primero?',o:['El dashboard','Que exista el trigger y que S3 tenga permiso para invocar la función','El tamaño de la tabla','El timeout'],a:0,w:'Sin invocación no hay logs: el problema está antes de Lambda, en el trigger o en el permiso de S3.'},
+ {id:'l8',q:'➕ Llegan 40 archivos a la vez. ¿Qué hace Lambda?',o:['Los procesa en fila en un solo entorno','Crea varios entornos de ejecución en paralelo (hasta su límite de concurrencia)','Rechaza todos menos uno','Pide que subas menos archivos'],a:1,w:'Cada invocación simultánea usa su propio entorno; cada entorno nuevo paga un arranque en frío.'}];
+  Q.forEach(it=>{QS.push(it.id);const d=document.createElement('div');d.className='qz';d.innerHTML=`<p class="q">${it.q}</p>`+it.o.map((o,i)=>`<button class="o" data-i="${i}">${o}</button>`).join('')+'<div class="why"></div>';$$('.o',d).forEach(b=>b.onclick=()=>{if(d.classList.contains('done'))return;const ok=+b.dataset.i===it.a;b.classList.add(ok?'ok':'no');if(!ok)$$('.o',d)[it.a].classList.add('ok');d.classList.add('done');$('.why',d).innerHTML=(ok?'✅ <b>Correcto.</b> ':'❌ <b>No exactamente.</b> ')+it.w;if(store[it.id]!==1){store[it.id]=ok?1:0;try{localStorage.setItem('lamq',JSON.stringify(store))}catch(e){}}prog()});$('#quiz').appendChild(d)});prog()})();
+</script></body></html>
